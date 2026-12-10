@@ -43,10 +43,6 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 #choice div.sel::before { content: "▶"; position: absolute; left: 0; color: #e8607f; }
 
 .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-#title { background: linear-gradient(#1d1626cc, #3a2a44aa); }
-#title h1 { margin: 0; font-size: calc(var(--s) * 15px); color: #ffd6e4; text-shadow: calc(var(--s) * 1px) calc(var(--s) * 1px) 0 #e8607f, calc(var(--s) * 2px) calc(var(--s) * 2px) 0 #3a2a44; letter-spacing: calc(var(--s) * .5px); }
-#title p { margin: calc(var(--s) * 4px) 0 0; font-size: calc(var(--s) * 6.5px); color: #f3d6e0; }
-#title .start { margin-top: calc(var(--s) * 18px); font-size: calc(var(--s) * 7px); color: #fff; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 #end { background: #1d1626; opacity: 0; transition: opacity 2.5s; pointer-events: none; }
 #end.show { opacity: .88; pointer-events: auto; }
@@ -78,11 +74,6 @@ body.touch #help { display: none; }
   <canvas id="cv" width="240" height="160"></canvas>
   <div id="dlg" class="box" hidden><div id="dlgName"></div><div id="dlgText"></div><div id="dlgNext">▼</div></div>
   <div id="choice" class="box" hidden></div>
-  <div id="title" class="overlay">
-    <h1 id="titleText"></h1>
-    <p id="subText"></p>
-    <div class="start">▶ Stiskni A ◀</div>
-  </div>
   <div id="end" class="overlay" hidden>
     <h1 id="endTitle"></h1>
     <p id="endText"></p>
@@ -105,6 +96,13 @@ const CONFIG = {
   ja: "Já",                     // tvoje jméno (cedulka nad dialogem)
   title: "Naše dobrodružství",
   subtitle: "♥ malá hra k našemu výročí ♥",
+  boot: ["vyrobeno s láskou", "jen pro tebe"],   // texty na zapínací obrazovce
+  menu: ["Nová hra", "Ovládání"],
+  controls: [
+    { name: "Ovládání", text: "Šipky / WASD (na telefonu kříž) = chůze.\nKrátké ťuknutí jen otočí postavu." },
+    { name: "Ovládání", text: "A (Z, Enter, mezerník) = mluvit, sebrat, pokračovat.\nB (X, Esc) = přeskočit text." },
+    { name: "Ovládání", text: "M = vypnout / zapnout hudbu." },
+  ],
   herColors: { hair: "#7a4527", shirt: "#e8607f", pants: "#3f4f8c", bow: "#ffd24d" },
   hisColors: { hair: "#2e2724", shirt: "#4e8ad0", pants: "#3a3a48" },
 
@@ -431,14 +429,293 @@ const HUD_EMPTY = paint([".kk.kk.", "kddkddk", "kdddddk", ".kdddk.", "..kdk..", 
   { k: "#3a2a44", d: "#8a7593" });
 const SMALL_HEART = paint([".r.r.", "rrrrr", ".rrr.", "..r.."], { r: "#ff5c8a" });
 
+
+// ------------------------------------------------------------ pixel font (5x7 + diakritika)
+const FONT = {};
+Object.entries({
+  A: ".###.|#...#|#...#|#####|#...#|#...#|#...#", B: "####.|#...#|#...#|####.|#...#|#...#|####.",
+  C: ".###.|#...#|#....|#....|#....|#...#|.###.", D: "####.|#...#|#...#|#...#|#...#|#...#|####.",
+  E: "#####|#....|#....|####.|#....|#....|#####", F: "#####|#....|#....|####.|#....|#....|#....",
+  G: ".###.|#...#|#....|#.###|#...#|#...#|.####", H: "#...#|#...#|#...#|#####|#...#|#...#|#...#",
+  I: ".###.|..#..|..#..|..#..|..#..|..#..|.###.", J: "..###|...#.|...#.|...#.|#..#.|#..#.|.##..",
+  K: "#...#|#..#.|#.#..|##...|#.#..|#..#.|#...#", L: "#....|#....|#....|#....|#....|#....|#####",
+  M: "#...#|##.##|#.#.#|#.#.#|#...#|#...#|#...#", N: "#...#|##..#|#.#.#|#..##|#...#|#...#|#...#",
+  O: ".###.|#...#|#...#|#...#|#...#|#...#|.###.", P: "####.|#...#|#...#|####.|#....|#....|#....",
+  Q: ".###.|#...#|#...#|#...#|#.#.#|#..#.|.##.#", R: "####.|#...#|#...#|####.|#.#..|#..#.|#...#",
+  S: ".####|#....|#....|.###.|....#|....#|####.", T: "#####|..#..|..#..|..#..|..#..|..#..|..#..",
+  U: "#...#|#...#|#...#|#...#|#...#|#...#|.###.", V: "#...#|#...#|#...#|#...#|#...#|.#.#.|..#..",
+  W: "#...#|#...#|#...#|#.#.#|#.#.#|#.#.#|.#.#.", X: "#...#|#...#|.#.#.|..#..|.#.#.|#...#|#...#",
+  Y: "#...#|#...#|.#.#.|..#..|..#..|..#..|..#..", Z: "#####|....#|...#.|..#..|.#...|#....|#####",
+  0: ".###.|#..##|#.#.#|#.#.#|##..#|#...#|.###.", 1: "..#..|.##..|..#..|..#..|..#..|..#..|.###.",
+  2: ".###.|#...#|....#|...#.|..#..|.#...|#####", 3: "####.|....#|....#|.###.|....#|....#|####.",
+  4: "...#.|..##.|.#.#.|#..#.|#####|...#.|...#.", 5: "#####|#....|####.|....#|....#|#...#|.###.",
+  6: ".###.|#....|#....|####.|#...#|#...#|.###.", 7: "#####|....#|...#.|..#..|.#...|.#...|.#...",
+  8: ".###.|#...#|#...#|.###.|#...#|#...#|.###.", 9: ".###.|#...#|#...#|.####|....#|....#|.###.",
+  " ": ".....|.....|.....|.....|.....|.....|.....", ".": ".....|.....|.....|.....|.....|.....|..#..",
+  "!": "..#..|..#..|..#..|..#..|..#..|.....|..#..", "?": ".###.|#...#|....#|...#.|..#..|.....|..#..",
+  ",": ".....|.....|.....|.....|.....|..#..|.#...", ":": ".....|..#..|.....|.....|.....|..#..|.....",
+  "-": ".....|.....|.....|.###.|.....|.....|.....", "/": "....#|...#.|...#.|..#..|.#...|.#...|#....",
+  "&": ".##..|#..#.|#.#..|.#...|#.#.#|#..#.|.##.#", "♥": ".....|.#.#.|#####|#####|.###.|..#..|.....",
+}).forEach(([k, v]) => { FONT[k] = v.split("|"); });
+const ACCENT = { "Á": "Aa", "É": "Ea", "Í": "Ia", "Ó": "Oa", "Ú": "Ua", "Ý": "Ya", "Č": "Cc", "Ď": "Dc",
+  "Ě": "Ec", "Ň": "Nc", "Ř": "Rc", "Š": "Sc", "Ť": "Tc", "Ž": "Zc", "Ů": "Ur" };
+const ACCENT_ROWS = { a: ["...#.", "..#.."], c: [".#.#.", "..#.."], r: ["..#..", ".#.#."] };
+function glyphRows(ch) {
+  ch = ch.toUpperCase();
+  let base = ch, acc = null;
+  if (ACCENT[ch]) { base = ACCENT[ch][0]; acc = ACCENT[ch][1]; }
+  return [...(acc ? ACCENT_ROWS[acc] : [".....", "....."]), ...(FONT[base] || FONT["?"])];
+}
+const TEXT_CACHE = new Map();
+// o: { scale, fill: barva nebo [horní, dolní], outline, shadow }
+function textCanvas(str, o = {}) {
+  const key = str + "|" + JSON.stringify(o);
+  if (TEXT_CACHE.has(key)) return TEXT_CACHE.get(key);
+  const sc = o.scale || 1, chars = [...str];
+  const pad = 2 + (o.shadow ? sc : 0);
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, (chars.length * 6 - 1) * sc) + pad * 2; c.height = 9 * sc + pad * 2;
+  const g = c.getContext("2d");
+  const pix = [];
+  chars.forEach((ch, i) => glyphRows(ch).forEach((r, y) => [...r].forEach((v, x) => { if (v === "#") pix.push([i * 6 + x, y]); })));
+  const plot = (col, dx, dy) => {
+    for (const [x, y] of pix) {
+      g.fillStyle = Array.isArray(col) ? (y < 6 ? col[0] : col[1]) : col;
+      g.fillRect(pad + x * sc + dx, pad + y * sc + dy, sc, sc);
+    }
+  };
+  const ring = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]];
+  if (o.shadow) { if (o.outline) for (const [dx, dy] of ring) plot(o.outline, sc + dx, sc + dy); plot(o.shadow, sc, sc); }
+  if (o.outline) for (const [dx, dy] of ring) plot(o.outline, dx, dy);
+  plot(o.fill || "#fff", 0, 0);
+  c.pad = pad;
+  TEXT_CACHE.set(key, c);
+  return c;
+}
+function drawText(str, cx, y, o) {
+  const c = textCanvas(str, o);
+  ctx.drawImage(c, Math.round(cx - c.width / 2), Math.round(y - c.pad));
+  return c;
+}
+function wrapWords(str, maxChars) {
+  const lines = []; let cur = "";
+  for (const w of str.split(" ")) {
+    if (cur && (cur + " " + w).length > maxChars) { lines.push(cur); cur = w; } else cur = cur ? cur + " " + w : w;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+// ------------------------------------------------------------ obrazovka: vypnuto
+function drawOff() {
+  px(ctx, "#0b0910", 0, 0, W, H);
+  if (Math.floor(frame / 32) % 2 === 0) drawText("♥ STISKNI A ♥", 120, 68, { fill: "#d9b8e0" });
+  drawText("PRO ZAPNUTÍ", 120, 84, { fill: "#5a4560" });
+}
+
+// ------------------------------------------------------------ obrazovka: zapínání
+function drawBoot() {
+  const t = bootT, cream = "#fff8f0";
+  px(ctx, "#0b0910", 0, 0, W, H);
+  if (t < 12) { const k = t / 12; px(ctx, cream, Math.round(120 - 120 * k), 79, Math.round(240 * k), 2); return; }
+  if (t < 24) { const h = Math.round(2 + 158 * (t - 12) / 12); px(ctx, cream, 0, 80 - h / 2, W, h); return; }
+  px(ctx, cream, 0, 0, W, H);
+  // jemné pruhy jako na staré obrazovce
+  ctx.globalAlpha = .05; for (let y = 0; y < H; y += 2) px(ctx, "#3a2a44", 0, y, W, 1); ctx.globalAlpha = 1;
+  // srdce sjíždí dolů a dopadne se znělkou
+  const k = Math.min(1, Math.max(0, (t - 28) / 62)), e = 1 - Math.pow(1 - k, 3);
+  const big = t >= 90 && t < 98 ? 4 : 3;
+  const hw = 9 * big, hh = 8 * big, hy = Math.round(-30 + (32 + 30) * e) - (big - 3) * 4;
+  ctx.drawImage(HEART, Math.round(120 - hw / 2), hy, hw, hh);
+  if (t >= 90 && t < 140) {
+    const r = (t - 90) * .9, a = 1 - (t - 90) / 50;
+    ctx.globalAlpha = a;
+    for (let i = 0; i < 8; i++) {
+      const ang = i * Math.PI / 4, sx = Math.round(120 + Math.cos(ang) * (18 + r)), sy = Math.round(44 + Math.sin(ang) * (14 + r * .7));
+      px(ctx, "#ff5c8a", sx, sy - 1, 1, 3); px(ctx, "#ff5c8a", sx - 1, sy, 3, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+  const [l1, l2] = CONFIG.boot.map(s => s.toUpperCase());
+  const n1 = Math.max(0, Math.min(l1.length, Math.floor((t - 105) / 3)));
+  const n2 = Math.max(0, Math.min(l2.length, Math.floor((t - 105 - l1.length * 3 - 15) / 3)));
+  if (n1) drawText(l1.slice(0, n1).padEnd(l1.length), 120, 84, { fill: "#3a2a44" });
+  if (n2) drawText(l2.slice(0, n2).padEnd(l2.length), 120, 100, { fill: "#e8607f" });
+}
+
+// ------------------------------------------------------------ obrazovka: titulek
+const hill = x => 108 + Math.pow((x - 125) / 125, 2) * 30;
+function circle(g, col, cx, cy, r) {
+  g.fillStyle = col;
+  for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy + r * .8)); g.fillRect(cx - w, cy + dy, w * 2 + 1, 1); }
+}
+const BAYER = (x, y) => [0, 2, 3, 1][(x & 1) + ((y & 1) << 1)];
+function buildTitleSky() {
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  const bands = ["#17142e", "#1f1a40", "#2b2152", "#3d2763", "#572f70", "#783877", "#a0447c", "#c9577f", "#ec7a84", "#ffa98c", "#ffc99a"];
+  const bh = 11;
+  for (let y = 0; y < H; y++) {
+    const b = Math.min(bands.length - 1, Math.floor(y / bh)), r = y % bh, next = bands[Math.min(bands.length - 1, b + 1)];
+    for (let x = 0; x < W; x++) {
+      const lvl = r - (bh - 4);
+      g.fillStyle = lvl > 0 && BAYER(x, y) < lvl ? next : bands[b];
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+  // měsíc se září
+  const mx = 204, my = 58;
+  for (let y = -17; y <= 17; y++) for (let x = -17; x <= 17; x++) {
+    const d = Math.hypot(x, y);
+    if (d > 11 && d < 17 && BAYER(x, y) < (d < 14 ? 2 : 1)) { g.fillStyle = "#ffe9c455"; g.fillRect(mx + x, my + y, 1, 1); }
+  }
+  circle(g, "#f5dca8", mx, my, 11);
+  circle(g, "#fff3d6", mx - 1, my - 1, 10);
+  circle(g, "#f5dca8", mx + 3, my + 2, 2); circle(g, "#f5dca8", mx - 4, my - 3, 1); circle(g, "#f5dca8", mx - 2, my + 5, 1);
+  return c;
+}
+function buildTitleFg() {
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  const col = (x, top, color, hi) => { g.fillStyle = color; g.fillRect(x, top, 1, H - top); if (hi) { g.fillStyle = hi; g.fillRect(x, top, 1, 1); } };
+  // vzdálené hory
+  for (let x = 0; x < W; x++) {
+    const h = Math.round(80 + 9 * Math.sin(x * .035) + 6 * Math.sin(x * .09 + 1) + 3 * Math.sin(x * .23));
+    col(x, h, "#6a3b79", "#8f5293");
+  }
+  // bližší kopce
+  for (let x = 0; x < W; x++) {
+    const h = Math.round(98 + 7 * Math.sin(x * .021 + 2) + 4 * Math.sin(x * .07));
+    col(x, h, "#45305f", "#5d4078");
+  }
+  // náš kopec
+  for (let x = 0; x < W; x++) {
+    const h = Math.round(hill(x));
+    col(x, h, "#2a1f44", "#4b3a6e");
+    if (hash(x, 3, 1) < .35) { g.fillStyle = "#2a1f44"; g.fillRect(x, h - 1, 1, 1); }
+    for (let y = h + 3; y < H; y++) if (hash(x, y, 5) < .04) { g.fillStyle = "#3a2c58"; g.fillRect(x, y, 1, 1); }
+  }
+  // sakura
+  const tx = 44, base = Math.round(hill(tx));
+  for (let y = 66; y <= base; y++) {
+    const w = Math.round(2 + (y - 66) / (base - 66) * 3), cx = Math.round(tx + Math.sin(y / 8) * 1.5);
+    g.fillStyle = "#2c1a2a"; g.fillRect(cx - w, y, w * 2, 1);
+    g.fillStyle = "#4e2f45"; g.fillRect(cx - w + 1, y, 1, 1);
+  }
+  g.fillStyle = "#2c1a2a";
+  for (let i = 0; i < 14; i++) { g.fillRect(tx - 2 - i, 78 - Math.round(i * .6), 2, 2); g.fillRect(tx + 2 + i, 80 - Math.round(i * .5), 2, 2); }
+  const blobs = [[44, 56, 15], [28, 64, 12], [60, 64, 13], [36, 74, 10], [54, 76, 10], [18, 74, 8], [70, 76, 8], [44, 44, 10]];
+  for (const [x, y, r] of blobs) circle(g, "#7a3560", x, y, r + 1);
+  for (const [x, y, r] of blobs) circle(g, "#c9658f", x, y, r);
+  for (const [x, y, r] of blobs) circle(g, "#e98bb0", x - 2, y - 2, r - 3);
+  for (const [x, y, r] of blobs) if (r > 9) circle(g, "#ffc4da", x - 4, y - 4, r - 8);
+  for (let i = 0; i < 70; i++) {
+    const [bx, by, br] = blobs[i % blobs.length];
+    const a = hash(i, 1, 9) * Math.PI * 2, d = hash(i, 2, 9) * br;
+    g.fillStyle = hash(i, 3, 9) < .5 ? "#ffe3ee" : "#a8487a";
+    g.fillRect(Math.round(bx + Math.cos(a) * d), Math.round(by + Math.sin(a) * d), 1, 1);
+  }
+  // spadlé lístky na kopci
+  for (let i = 0; i < 40; i++) {
+    const x = Math.round(10 + hash(i, 7, 7) * 80), y = Math.round(hill(x) + 1 + hash(i, 8, 7) * 12);
+    g.fillStyle = hash(i, 9, 7) < .5 ? "#e98bb0" : "#c9658f"; g.fillRect(x, y, 1, 1);
+  }
+  return c;
+}
+const TITLE_SKY = buildTitleSky(), TITLE_FG = buildTitleFg();
+const STARS = [];
+for (let i = 0; STARS.length < 48 && i < 400; i++) {
+  const x = Math.floor(hash(i, 0, 3) * W), y = Math.floor(hash(i, 1, 3) * 62);
+  if (Math.hypot(x - 204, y - 58) < 19) continue;
+  STARS.push({ x, y, big: hash(i, 2, 3) < .18, sp: .5 + hash(i, 3, 3), ph: hash(i, 4, 3) * 6.3 });
+}
+const PETALS = Array.from({ length: 26 }, (_, i) => ({ x: hash(i, 0, 21) * W, y: hash(i, 1, 21) * H, v: .25 + hash(i, 2, 21) * .35, ph: hash(i, 3, 21) * 6.3 }));
+let shoot = null;
+function updateTitleFx() {
+  if (state !== "title") return;
+  for (const p of PETALS) {
+    p.x += p.v + Math.sin(frame / 30 + p.ph) * .3; p.y += p.v * .8;
+    if (p.x > W + 2 || p.y > H + 2) { p.x = Math.random() * W * .6 - 20; p.y = -3; }
+  }
+  if (!shoot && Math.random() < .004) shoot = { x: 60 + Math.random() * 150, y: 4 + Math.random() * 20, t: 0 };
+  if (shoot && ++shoot.t > 28) shoot = null;
+}
+function drawTitle() {
+  ctx.drawImage(TITLE_SKY, 0, 0);
+  for (const s of STARS) {
+    const v = Math.sin(frame / 30 * s.sp + s.ph);
+    if (v < -.4) continue;
+    px(ctx, s.big ? "#ffffff" : "#c9b8f0", s.x, s.y);
+    if (s.big && v > .75) { px(ctx, "#c9b8f0", s.x - 1, s.y); px(ctx, "#c9b8f0", s.x + 1, s.y); px(ctx, "#c9b8f0", s.x, s.y - 1); px(ctx, "#c9b8f0", s.x, s.y + 1); }
+  }
+  if (shoot) {
+    for (let i = 0; i < 8; i++) {
+      const k = shoot.t - i * .6; if (k < 0) continue;
+      ctx.globalAlpha = 1 - i / 8;
+      px(ctx, "#fff", Math.round(shoot.x - k * 3), Math.round(shoot.y + k * 1.4));
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.drawImage(TITLE_FG, 0, 0);
+
+  // my dva na kopci
+  const fy = Math.round(hill(124)) - 15;
+  ctx.fillStyle = "#00000044";
+  ctx.beginPath(); ctx.ellipse(124, fy + 15, 17, 2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(HER.right[0], 108, fy - 1);
+  ctx.drawImage(HIM.left[0], 125, fy - 1);
+  const hb = Math.round(Math.sin(frame / 14) * 1.5);
+  if (titleT > 60) ctx.drawImage(SMALL_HEART, 122, fy - 10 + hb);
+
+  // světlušky
+  for (let i = 0; i < 10; i++) {
+    if ((frame / 18 + i * 7) % 10 > 6) continue;
+    const x = Math.round(70 + i * 16 + Math.sin(frame / 70 + i) * 8);
+    const y = Math.round(hill(x) + 6 + Math.sin(frame / 50 + i * 2) * 5);
+    ctx.globalAlpha = .35; px(ctx, "#fff3a0", x - 1, y, 3, 1); px(ctx, "#fff3a0", x, y - 1, 1, 3); ctx.globalAlpha = 1;
+    px(ctx, "#fff7c0", x, y);
+  }
+
+  // nápis
+  const k = Math.min(1, titleT / 50), e = 1 - Math.pow(1 - k, 3);
+  const lines = wrapWords(CONFIG.title.toUpperCase(), 18);
+  let ly = Math.round(8 - (1 - e) * 70 + (k === 1 ? Math.sin(frame / 40) * 1.2 : 0));
+  for (const l of lines) {
+    drawText(l, 120, ly, { scale: 2, fill: ["#fff3f8", "#ffb3cc"], outline: "#3a2a44", shadow: "#e8607f" });
+    ly += 20;
+  }
+  if (titleT > 40) drawText(CONFIG.subtitle.toUpperCase(), 120, ly + 2, { fill: "#ffd6e4", outline: "#3a2a44" });
+
+  // menu
+  if (titleT > 60 && !dlg.active) {
+    const items = CONFIG.menu, top = 124, h = items.length * 11 + 6;
+    ctx.globalAlpha = .82; px(ctx, "#1d1626", 78, top - 4, 84, h); ctx.globalAlpha = 1;
+    px(ctx, "#ffd6e4", 79, top - 4, 82, 1); px(ctx, "#ffd6e4", 79, top - 5 + h, 82, 1);
+    px(ctx, "#ffd6e4", 78, top - 3, 1, h - 2); px(ctx, "#ffd6e4", 161, top - 3, 1, h - 2);
+    items.forEach((it, i) => {
+      const sel = i === menuSel;
+      drawText(it.toUpperCase(), 124, top + i * 11, { fill: sel ? "#ffffff" : "#9a86a8" });
+      if (sel && Math.floor(frame / 20) % 3 !== 2) ctx.drawImage(SMALL_HEART, 84, top + 2 + i * 11);
+    });
+  }
+  for (const p of PETALS) {
+    const fl = Math.floor(frame / 12 + p.ph * 3) % 2;
+    px(ctx, p.v > .45 ? "#ffd3e3" : "#f3a3c3", Math.round(p.x), Math.round(p.y), fl ? 2 : 1, fl ? 1 : 2);
+  }
+}
+function fadeTo(color, dur, cb) { fade = { t: 0, dur, color, cb, phase: "out" }; }
+function enterTitle() {
+  state = "title"; titleT = 0; menuSel = 0;
+  if (ac && !musicStarted) { musicStarted = true; startMusic(); }
+}
+
 // ------------------------------------------------------------ audio
-let ac = null, musicGain = null, musicOn = true, musicTimer = null;
+let ac = null, musicGain = null, musicOn = true, musicTimer = null, musicStarted = false;
 function initAudio() {
   if (ac) { if (ac.state === "suspended") ac.resume(); return; }
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)();
     musicGain = ac.createGain(); musicGain.gain.value = musicOn ? 1 : 0; musicGain.connect(ac.destination);
-    startMusic();
   } catch (e) { ac = null; }
 }
 function tone(freq, start, dur, type = "square", vol = .04, dest) {
@@ -463,6 +740,8 @@ const SFX = {
   heart: () => sfx([72, 76, 79, 84, 88], .07, "square", .05),
   gate: () => sfx([60, 64, 67, 72, 67, 72, 76, 79], .09, "triangle", .08),
   love: () => sfx([72, 76, 79, 84, 79, 84, 88, 91], .12, "triangle", .08),
+  power: () => sfx([36, 48], .05, "square", .05),
+  chime: () => { sfx([88], .18, "triangle", .09); setTimeout(() => sfx([93], .3, "triangle", .09), 140); },
 };
 // jednoduchá vlastní melodie, C dur
 const MEL = [[72, 1], [76, 1], [79, 2], [77, 1], [76, 1], [74, 2], [72, 1], [74, 1], [76, 1], [79, 1], [77, 4],
@@ -527,8 +806,7 @@ dpad.addEventListener("pointerup", dpadEnd);
 dpad.addEventListener("pointercancel", dpadEnd);
 for (const [id, k] of [["btnA", "a"], ["btnB", "b"]])
   $(id).addEventListener("pointerdown", e => { e.preventDefault(); initAudio(); press.add(k); });
-for (const id of ["title", "end"])
-  $(id).addEventListener("pointerdown", () => { initAudio(); press.add("a"); });
+$("screen").addEventListener("pointerdown", () => { initAudio(); if (state !== "play") press.add("a"); });
 
 // ------------------------------------------------------------ scaling
 function fit() {
@@ -542,19 +820,16 @@ addEventListener("resize", fit); fit();
 
 // ------------------------------------------------------------ world state
 const MEMORY_SPOTS = [[10, 10], [8, 1], [27, 3], [19, 17], [4, 16]];
-let state, P, entities, found, particles, frame, camX, camY, endT, bumpCd;
+let state, titleT = 0, menuSel = 0, bootT = 0, fade = null, P, entities, found, particles, frame, camX, camY, endT, bumpCd;
 
 function reset() {
-  state = "title";
+  state = "title"; titleT = 0; menuSel = 0;
   P = { x: 5, y: 9, px: 5 * T, py: 9 * T, fx: 5, fy: 9, dir: "down", moving: false, prog: 0, turn: 0, step: 0, wasMoving: false };
   found = 0; particles = []; frame = 0; endT = 0; bumpCd = 0;
   gateOpen = false; renderMap();
   entities = MEMORY_SPOTS.map(([x, y], i) => ({ kind: "memory", x, y, visible: true, phase: i * 1.3 }));
   entities.push({ kind: "cat", x: 18, y: 6, visible: true });
   entities.push({ kind: "him", x: 25, y: 13, dir: "down", visible: false });
-  $("titleText").textContent = CONFIG.title;
-  $("subText").textContent = CONFIG.subtitle;
-  $("title").hidden = false;
   $("end").hidden = true; $("end").classList.remove("show");
   updateCamera(true);
 }
@@ -723,10 +998,33 @@ function updateCamera(snap) {
 function update() {
   frame++;
   if (bumpCd > 0) bumpCd--;
-  if (state === "title") {
-    if (press.has("a")) {
-      $("title").hidden = true; state = "play"; SFX.ok();
-      say(CONFIG.intro);
+  if (fade) {
+    fade.t++;
+    if (fade.phase === "out") {
+      press.clear();
+      if (fade.t >= fade.dur) { fade.phase = "in"; fade.t = 0; if (fade.cb) fade.cb(); }
+    } else if (fade.t >= fade.dur) fade = null;
+  }
+  if (state === "off") {
+    if (press.has("a")) { SFX.power(); state = "boot"; bootT = 0; }
+  } else if (state === "boot") {
+    bootT++;
+    if (bootT === 90) SFX.chime();
+    const n1 = CONFIG.boot[0].length, t1 = Math.floor((bootT - 105) / 3), t2 = Math.floor((bootT - 105 - n1 * 3 - 15) / 3);
+    if (((t1 >= 0 && t1 < n1) || (t2 >= 0 && t2 < CONFIG.boot[1].length)) && (bootT - 105) % 3 === 0) SFX.blip();
+    if (!fade && (bootT === 230 || (press.has("a") && bootT > 26))) fadeTo("#fff8f0", 20, enterTitle);
+  } else if (state === "title") {
+    titleT++;
+    if (dlg.active) updateDialog();
+    else if (titleT < 60) { if (press.has("a")) titleT = 60; }
+    else if (!fade) {
+      const n = CONFIG.menu.length;
+      if (press.has("up") || press.has("down")) { menuSel = (menuSel + (press.has("down") ? 1 : -1) + n) % n; SFX.blip(); }
+      if (press.has("a")) {
+        SFX.ok();
+        if (menuSel === 0) fadeTo("#000", 24, () => { state = "play"; say(CONFIG.intro); });
+        else say(CONFIG.controls);
+      }
     }
   } else if (state === "play") {
     if (dlg.active) updateDialog(); else updatePlayer();
@@ -734,8 +1032,9 @@ function update() {
     endT++;
     if (endT % 6 === 0) particles.push({ x: camX + Math.random() * W, y: camY + H + 4, vx: (Math.random() - .5) * .3, vy: -.5 - Math.random() * .6, life: 400, kind: "heart" });
     if (endT === 90) { $("end").hidden = false; requestAnimationFrame(() => $("end").classList.add("show")); }
-    if (endT > 240 && press.has("a")) reset();
+    if (endT > 240 && press.has("a") && !fade) fadeTo("#000", 30, reset);
   }
+  updateTitleFx();
   updateCamera();
   for (const p of particles) { p.x += p.vx; p.y += p.vy; if (p.kind !== "heart" || state !== "ending") p.vy += .02; p.life--; }
   particles = particles.filter(p => p.life > 0);
@@ -748,6 +1047,18 @@ function drawShadow(x, y) {
   ctx.beginPath(); ctx.ellipse(x + 8, y + 15, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
 }
 function draw() {
+  if (state === "off") drawOff();
+  else if (state === "boot") drawBoot();
+  else if (state === "title") drawTitle();
+  else drawWorld();
+  if (fade) {
+    const k = fade.phase === "out" ? fade.t / fade.dur : 1 - fade.t / fade.dur;
+    ctx.globalAlpha = Math.round(Math.min(1, Math.max(0, k)) * 4) / 4;
+    px(ctx, fade.color, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+}
+function drawWorld() {
   const cx = Math.round(camX), cy = Math.round(camY);
   ctx.drawImage(mapCanvas, cx, cy, W, H, 0, 0, W, H);
 
@@ -816,6 +1127,7 @@ function draw() {
 
 // ------------------------------------------------------------ loop
 reset();
+state = "off";
 $("endTitle").textContent = fmt(CONFIG.endTitle);
 $("endText").textContent = fmt(CONFIG.endText);
 let last = performance.now(), acc = 0;
