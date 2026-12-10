@@ -24,7 +24,7 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 .box {
   position: absolute; background: #fff8f0; color: #3a2a44;
   border: calc(var(--s) * 2px) solid #3a2a44;
-  box-shadow: inset 0 0 0 calc(var(--s) * 1px) #f2a7bb;
+  box-shadow: inset 0 0 0 calc(var(--s) * 1px) #c9b8d8;
   font-weight: bold; font-size: calc(var(--s) * 7.5px); line-height: 1.35;
 }
 #dlg { left: calc(var(--s) * 4px); right: calc(var(--s) * 4px); bottom: calc(var(--s) * 4px);
@@ -32,27 +32,27 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 #dlgText { white-space: pre-wrap; overflow: hidden; height: 100%; }
 #dlgName {
   position: absolute; left: calc(var(--s) * 6px); top: calc(var(--s) * -13px);
-  padding: calc(var(--s) * 1px) calc(var(--s) * 5px); background: #3a2a44; color: #ffd6e4;
+  padding: calc(var(--s) * 1px) calc(var(--s) * 5px); background: #3a2a44; color: #ffe9b8;
   font-size: calc(var(--s) * 6.5px);
 }
-#dlgNext { position: absolute; right: calc(var(--s) * 5px); bottom: calc(var(--s) * 2px); color: #e8607f;
+#dlgNext { position: absolute; right: calc(var(--s) * 5px); bottom: calc(var(--s) * 2px); color: #d08a3a;
   animation: bob .6s steps(2) infinite; }
 @keyframes bob { 50% { transform: translateY(calc(var(--s) * 2px)); } }
 #choice { right: calc(var(--s) * 4px); bottom: calc(var(--s) * 52px); padding: calc(var(--s) * 3px) calc(var(--s) * 8px) calc(var(--s) * 3px) calc(var(--s) * 4px); }
 #choice div { padding-left: calc(var(--s) * 8px); position: relative; }
-#choice div.sel::before { content: "▶"; position: absolute; left: 0; color: #e8607f; }
+#choice div.sel::before { content: "▶"; position: absolute; left: 0; color: #d08a3a; }
 
 .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 @keyframes blink { 50% { opacity: 0; } }
 #end { background: #1d1626; opacity: 0; transition: opacity 2.5s; pointer-events: none; }
 #end.show { opacity: .88; pointer-events: auto; }
-#end h1 { margin: 0; font-size: calc(var(--s) * 14px); color: #ffd6e4; text-shadow: calc(var(--s) * 2px) calc(var(--s) * 2px) 0 #e8607f; }
+#end h1 { margin: 0; font-size: calc(var(--s) * 14px); color: #ffe9b8; text-shadow: calc(var(--s) * 2px) calc(var(--s) * 2px) 0 #d08a3a; }
 #end p { margin: calc(var(--s) * 4px) calc(var(--s) * 12px) 0; font-size: calc(var(--s) * 7px); color: #f3d6e0; white-space: pre-wrap; }
 #end .small { font-size: calc(var(--s) * 5.5px); color: #b89cc0; margin-top: calc(var(--s) * 12px); }
 [hidden] { display: none !important; }
 
 #help { font-size: 13px; color: #b89cc0; text-align: center; line-height: 1.6; }
-#help b { color: #ffd6e4; }
+#help b { color: #ffe9b8; }
 
 #pad { display: none; width: min(100vw, 460px); padding: 0 22px; justify-content: space-between; align-items: center; }
 body.touch #pad { display: flex; }
@@ -63,7 +63,7 @@ body.touch #help { display: none; }
 #dpad .v { left: 50px; top: 0; width: 50px; height: 150px; border-radius: 8px; }
 #dpad .c { left: 53px; top: 53px; width: 44px; height: 44px; border: 0; }
 #btns { display: flex; gap: 16px; align-items: flex-end; transform: rotate(-20deg); }
-.btn { width: 66px; height: 66px; border-radius: 50%; background: #e8607f; color: #fff; border: 3px solid #3a2a44;
+.btn { width: 66px; height: 66px; border-radius: 50%; background: #d08a3a; color: #fff; border: 3px solid #3a2a44;
   font: bold 24px "Courier New", monospace; display: flex; align-items: center; justify-content: center; touch-action: none; box-shadow: 0 4px 0 #3a2a44; }
 .btn.b { background: #b89cc0; margin-bottom: 26px; }
 .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #3a2a44; }
@@ -77,7 +77,7 @@ body.touch #help { display: none; }
   <div id="end" class="overlay" hidden>
     <h1 id="endTitle"></h1>
     <p id="endText"></p>
-    <p class="small">♥ Konec ♥<br>(A = hrát znovu)</p>
+    <p class="small">(A = hrát znovu)</p>
   </div>
 </div>
 <div id="help"><b>Šipky / WASD</b> chůze · <b>Z / Enter / mezerník</b> = A (mluvit, sebrat, pokračovat) · <b>X / Esc</b> = B · <b>M</b> hudba</div>
@@ -92,52 +92,32 @@ body.touch #help { display: none; }
 //  {ona} = její jméno/oslovení, {ja} = tvoje jméno.
 // =====================================================================
 const CONFIG = {
-  ona: "Lásko",                 // jak hra oslovuje ji
-  ja: "Já",                     // tvoje jméno (cedulka nad dialogem)
   title: "Naše dobrodružství",
-  subtitle: "♥ malá hra k našemu výročí ♥",
-  boot: ["vyrobeno s láskou", "jen pro tebe"],   // texty na zapínací obrazovce
-  menu: ["Nová hra", "Ovládání"],
+  npc: "Zahradník",             // postava, která čeká v zahradě
+  herColors: { hair: "#7a4527", shirt: "#d0604a", pants: "#3f4f8c", bow: "#ffd24d" },
+  hisColors: { hair: "#2e2724", shirt: "#4e8ad0", pants: "#3a3a48" },
+  menu: ["Start", "Ovládání"],
   controls: [
     { name: "Ovládání", text: "Šipky / WASD (na telefonu kříž) = chůze.\nKrátké ťuknutí jen otočí postavu." },
-    { name: "Ovládání", text: "A (Z, Enter, mezerník) = mluvit, sebrat, pokračovat.\nB (X, Esc) = přeskočit text." },
+    { name: "Ovládání", text: "A (Enter, Z, mezerník) = mluvit, sebrat, pokračovat.\nB (X, Esc) = přeskočit text." },
     { name: "Ovládání", text: "M = vypnout / zapnout hudbu." },
   ],
-  herColors: { hair: "#7a4527", shirt: "#e8607f", pants: "#3f4f8c", bow: "#ffd24d" },
-  hisColors: { hair: "#2e2724", shirt: "#4e8ad0", pants: "#3a3a48" },
 
   intro: [
-    { name: "Dopis", text: "{ona},\ndnes je náš den. A tak jsem pro tebe připravil malé dobrodružství." },
-    { name: "Dopis", text: "Po tomhle parku jsem schoval 5 zářících srdíček. Každé v sobě nese jednu naši vzpomínku." },
-    { name: "Dopis", text: "Najdi je všechny. Pak se otevře branka do zahrady... a tam na tebe čekám. ♥" },
-    { name: "Nápověda", text: "Postav se čelem k věci nebo postavě a zmáčkni A." },
+    { name: "Cedule", text: "Vítej v městském parku!" },
+    { name: "Cedule", text: "Někde tady je schovaných 5 zlatých hvězd. Když je najdeš všechny, otevře se brána do zahrady." },
+    { name: "Nápověda", text: "Postav se čelem k věci nebo postavě a zmáčkni A (Enter)." },
   ],
-
-  // Vzpomínky se ukazují v pořadí, v jakém je najde (1. nalezené srdíčko = 1. vzpomínka).
-  memories: [
-    { title: "Vzpomínka 1/5", text: ["Pamatuješ si, jak jsme se poprvé potkali?", "Já si to pamatuju úplně přesně. Od té chvíle jsem na tebe nepřestal myslet."] },
-    { title: "Vzpomínka 2/5", text: ["Naše první rande.", "Byl jsem tak nervózní... a ty jsi byla tak krásná, že jsem zapomněl všechno, co jsem chtěl říct."] },
-    { title: "Vzpomínka 3/5", text: ["Náš první společný výlet.", "Nezáleží, kam jedeme. Hlavně když jedu s tebou."] },
-    { title: "Vzpomínka 4/5", text: ["Ty chvíle, kdy se smějeme, až nemůžeme dýchat.", "Tvůj smích je můj nejoblíbenější zvuk na světě."] },
-    { title: "Vzpomínka 5/5", text: ["A pak všechny ty obyčejné dny.", "Snídaně, procházky, večery na gauči... S tebou je i obyčejný den ten nejlepší."] },
-  ],
-
   allFound: [
-    "Všech pět srdíček se rozzářilo najednou...",
-    "Odněkud z jihovýchodu se ozvalo tiché cvaknutí zámku. Branka do zahrady je otevřená!",
+    "Všech pět hvězd se rozzářilo najednou...",
+    "Odněkud z jihovýchodu se ozvalo cvaknutí zámku. Brána do zahrady je otevřená!",
   ],
-
   finale: [
-    "Našla jsi mě! A všech pět srdíček.",
-    "Každé z nich je kousek našeho společného příběhu.",
-    "A já se strašně těším na všechny další kapitoly, které spolu napíšeme.",
+    "Ahoj! Tak ty máš všech pět hvězd? Klobouk dolů.",
+    "Brána je tvoje. Dál vede cesta k dalšímu levelu...",
   ],
-  question: "{ona}, půjdeš se mnou do dalšího roku?",
-  answers: ["Ano ♥", "Jasně, že jo!"],
-  answerReply: "To je ten nejlepší dárek, jaký jsem mohl dostat. Miluju tě. ♥",
-
-  endTitle: "Šťastné výročí ♥",
-  endText: "Děkuju za každý den s tebou.\nTvůj {ja}",
+  endTitle: "Level 1 hotový",
+  endText: "Díky za hraní!",
 };
 // =====================================================================
 
@@ -146,7 +126,7 @@ const cv = document.getElementById("cv");
 const ctx = cv.getContext("2d");
 ctx.imageSmoothingEnabled = false;
 const $ = id => document.getElementById(id);
-const fmt = s => s.replace(/\{ona\}/g, CONFIG.ona).replace(/\{ja\}/g, CONFIG.ja);
+const fmt = s => s;
 
 // ---------------------------------------------------------------- map
 // . tráva  , květiny  = cesta  T strom  C sakura  ~ voda
@@ -419,16 +399,15 @@ const CAT = [
     "...kowwwwok.kok.", "..koowwwwook.ko.", "..kooooooooookk.", "...kkkkkkkkkk...",
   ], { k: "#3a2a2a", o: "#f0a04b", w: "#fff3e0", e: "#2b1d2e", n: "#f27a8a" }),
 ];
-const HEART = paint([
-  ".kk...kk.", "kwrk.krrk", "krrrkrrrk", "krrrrrrrk",
-  ".krrrrrk.", "..krrrk..", "...krk...", "....k....",
-], { k: "#7a1f3d", r: "#ff5c8a", w: "#ffd6e4" });
-const HUD_HEART = paint([".kk.kk.", "krrkrrk", "krrrrrk", ".krrrk.", "..krk..", "...k..."],
-  { k: "#3a2a44", r: "#ff5c8a" });
-const HUD_EMPTY = paint([".kk.kk.", "kddkddk", "kdddddk", ".kdddk.", "..kdk..", "...k..."],
+const STAR = paint([
+  "....k....", "...kwk...", "kkkkwykkk", "kyyyyyyyk", ".kyyyyyk.",
+  "..kyyyk..", ".kyykyyk.", "kyk...kyk", "kk.....kk",
+], { k: "#7a4a12", y: "#ffd24d", w: "#fff6c0" });
+const HUD_STAR = paint(["...k...", "..kyk..", "kkyyykk", "kyyyyyk", ".kyyyk.", "kyk.kyk", "kk...kk"],
+  { k: "#3a2a44", y: "#ffd24d" });
+const HUD_EMPTY = paint(["...k...", "..kdk..", "kkdddkk", "kdddddk", ".kdddk.", "kdk.kdk", "kk...kk"],
   { k: "#3a2a44", d: "#8a7593" });
-const SMALL_HEART = paint([".r.r.", "rrrrr", ".rrr.", "..r.."], { r: "#ff5c8a" });
-
+const SPARKLE = paint(["..w..", "..w..", "wwyww", "..w..", "..w.."], { w: "#ffffff", y: "#ffd24d" });
 
 // ------------------------------------------------------------ pixel font (5x7 + diakritika)
 const FONT = {};
@@ -455,8 +434,8 @@ Object.entries({
   "!": "..#..|..#..|..#..|..#..|..#..|.....|..#..", "?": ".###.|#...#|....#|...#.|..#..|.....|..#..",
   ",": ".....|.....|.....|.....|.....|..#..|.#...", ":": ".....|..#..|.....|.....|.....|..#..|.....",
   "-": ".....|.....|.....|.###.|.....|.....|.....", "/": "....#|...#.|...#.|..#..|.#...|.#...|#....",
-  "&": ".##..|#..#.|#.#..|.#...|#.#.#|#..#.|.##.#", "♥": ".....|.#.#.|#####|#####|.###.|..#..|.....",
-}).forEach(([k, v]) => { FONT[k] = v.split("|"); });
+  "▶": ".#...|.##..|.###.|.####|.###.|.##..|.#...",
+  "&": ".##..|#..#.|#.#..|.#...|#.#.#|#..#.|.##.#", }).forEach(([k, v]) => { FONT[k] = v.split("|"); });
 const ACCENT = { "Á": "Aa", "É": "Ea", "Í": "Ia", "Ó": "Oa", "Ú": "Ua", "Ý": "Ya", "Č": "Cc", "Ď": "Dc",
   "Ě": "Ec", "Ň": "Nc", "Ř": "Rc", "Š": "Sc", "Ť": "Tc", "Ž": "Zc", "Ů": "Ur" };
 const ACCENT_ROWS = { a: ["...#.", "..#.."], c: [".#.#.", "..#.."], r: ["..#..", ".#.#."] };
@@ -509,52 +488,22 @@ function wrapWords(str, maxChars) {
 // ------------------------------------------------------------ obrazovka: vypnuto
 function drawOff() {
   px(ctx, "#0b0910", 0, 0, W, H);
-  if (Math.floor(frame / 32) % 2 === 0) drawText("♥ STISKNI A ♥", 120, 68, { fill: "#d9b8e0" });
-  drawText("PRO ZAPNUTÍ", 120, 84, { fill: "#5a4560" });
+  if (Math.floor(frame / 32) % 2 === 0) drawText("STISKNI ENTER", 120, 74, { fill: "#d9d0e6" });
 }
 
-// ------------------------------------------------------------ obrazovka: zapínání
-function drawBoot() {
-  const t = bootT, cream = "#fff8f0";
-  px(ctx, "#0b0910", 0, 0, W, H);
-  if (t < 12) { const k = t / 12; px(ctx, cream, Math.round(120 - 120 * k), 79, Math.round(240 * k), 2); return; }
-  if (t < 24) { const h = Math.round(2 + 158 * (t - 12) / 12); px(ctx, cream, 0, 80 - h / 2, W, h); return; }
-  px(ctx, cream, 0, 0, W, H);
-  // jemné pruhy jako na staré obrazovce
-  ctx.globalAlpha = .05; for (let y = 0; y < H; y += 2) px(ctx, "#3a2a44", 0, y, W, 1); ctx.globalAlpha = 1;
-  // srdce sjíždí dolů a dopadne se znělkou
-  const k = Math.min(1, Math.max(0, (t - 28) / 62)), e = 1 - Math.pow(1 - k, 3);
-  const big = t >= 90 && t < 98 ? 4 : 3;
-  const hw = 9 * big, hh = 8 * big, hy = Math.round(-30 + (32 + 30) * e) - (big - 3) * 4;
-  ctx.drawImage(HEART, Math.round(120 - hw / 2), hy, hw, hh);
-  if (t >= 90 && t < 140) {
-    const r = (t - 90) * .9, a = 1 - (t - 90) / 50;
-    ctx.globalAlpha = a;
-    for (let i = 0; i < 8; i++) {
-      const ang = i * Math.PI / 4, sx = Math.round(120 + Math.cos(ang) * (18 + r)), sy = Math.round(44 + Math.sin(ang) * (14 + r * .7));
-      px(ctx, "#ff5c8a", sx, sy - 1, 1, 3); px(ctx, "#ff5c8a", sx - 1, sy, 3, 1);
-    }
-    ctx.globalAlpha = 1;
-  }
-  const [l1, l2] = CONFIG.boot.map(s => s.toUpperCase());
-  const n1 = Math.max(0, Math.min(l1.length, Math.floor((t - 105) / 3)));
-  const n2 = Math.max(0, Math.min(l2.length, Math.floor((t - 105 - l1.length * 3 - 15) / 3)));
-  if (n1) drawText(l1.slice(0, n1).padEnd(l1.length), 120, 84, { fill: "#3a2a44" });
-  if (n2) drawText(l2.slice(0, n2).padEnd(l2.length), 120, 100, { fill: "#e8607f" });
-}
-
-// ------------------------------------------------------------ obrazovka: titulek
-const hill = x => 108 + Math.pow((x - 125) / 125, 2) * 30;
+// ------------------------------------------------------------ titulní obrazovka: Pardubice
+const GROUND = 106, WATER_Y = 113, BANK_Y = 141;
+const BAYER = (x, y) => [0, 2, 3, 1][(x & 1) + ((y & 1) << 1)];
 function circle(g, col, cx, cy, r) {
   g.fillStyle = col;
   for (let dy = -r; dy <= r; dy++) { const w = Math.floor(Math.sqrt(r * r - dy * dy + r * .8)); g.fillRect(cx - w, cy + dy, w * 2 + 1, 1); }
 }
-const BAYER = (x, y) => [0, 2, 3, 1][(x & 1) + ((y & 1) << 1)];
-function buildTitleSky() {
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const g = c.getContext("2d");
+function newCanvas(w = W, h = H) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+
+function buildSky() {
+  const c = newCanvas(), g = c.getContext("2d");
   const bands = ["#17142e", "#1f1a40", "#2b2152", "#3d2763", "#572f70", "#783877", "#a0447c", "#c9577f", "#ec7a84", "#ffa98c", "#ffc99a"];
-  const bh = 11;
+  const bh = 10;
   for (let y = 0; y < H; y++) {
     const b = Math.min(bands.length - 1, Math.floor(y / bh)), r = y % bh, next = bands[Math.min(bands.length - 1, b + 1)];
     for (let x = 0; x < W; x++) {
@@ -563,85 +512,198 @@ function buildTitleSky() {
       g.fillRect(x, y, 1, 1);
     }
   }
-  // měsíc se září
-  const mx = 204, my = 58;
-  for (let y = -17; y <= 17; y++) for (let x = -17; x <= 17; x++) {
+  const mx = 214, my = 50;
+  for (let y = -15; y <= 15; y++) for (let x = -15; x <= 15; x++) {
     const d = Math.hypot(x, y);
-    if (d > 11 && d < 17 && BAYER(x, y) < (d < 14 ? 2 : 1)) { g.fillStyle = "#ffe9c455"; g.fillRect(mx + x, my + y, 1, 1); }
+    if (d > 9 && d < 15 && BAYER(x, y) < (d < 12 ? 2 : 1)) { g.fillStyle = "#ffe9c455"; g.fillRect(mx + x, my + y, 1, 1); }
   }
-  circle(g, "#f5dca8", mx, my, 11);
-  circle(g, "#fff3d6", mx - 1, my - 1, 10);
-  circle(g, "#f5dca8", mx + 3, my + 2, 2); circle(g, "#f5dca8", mx - 4, my - 3, 1); circle(g, "#f5dca8", mx - 2, my + 5, 1);
+  circle(g, "#f5dca8", mx, my, 9);
+  circle(g, "#fff3d6", mx - 1, my - 1, 8);
+  circle(g, "#f0d6a0", mx + 3, my + 2, 1); circle(g, "#f0d6a0", mx - 3, my - 2, 1);
   return c;
 }
-function buildTitleFg() {
-  const c = document.createElement("canvas"); c.width = W; c.height = H;
-  const g = c.getContext("2d");
-  const col = (x, top, color, hi) => { g.fillStyle = color; g.fillRect(x, top, 1, H - top); if (hi) { g.fillStyle = hi; g.fillRect(x, top, 1, 1); } };
-  // vzdálené hory
-  for (let x = 0; x < W; x++) {
-    const h = Math.round(80 + 9 * Math.sin(x * .035) + 6 * Math.sin(x * .09 + 1) + 3 * Math.sin(x * .23));
-    col(x, h, "#6a3b79", "#8f5293");
+
+// okna se ukládají zvlášť, aby se mohla rozsvěcet a zhasínat
+const WINDOWS = [];
+function buildCity() {
+  const c = newCanvas(), g = c.getContext("2d");
+  const R = (col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const tri = (col, x, y, w, h) => { for (let i = 0; i < h; i++) { const ww = Math.max(1, Math.round(w * (i + 1) / h)); R(col, x + Math.floor((w - ww) / 2), y + i, ww, 1); } };
+  const win = (x, y, w = 2, h = 3, p = .55) => {
+    R("#2a2238", x - 1, y - 1, w + 2, h + 2); R("#3b3656", x, y, w, h);
+    WINDOWS.push({ x, y, w, h, lit: hash(x, y, 77) < p });
+  };
+  const tree = (x, y, r) => {
+    R("#2a1f2a", x, y, 2, GROUND - y);
+    circle(g, "#24382e", x + 1, y - r + 2, r); circle(g, "#2f4a3a", x, y - r + 1, r - 1);
+    circle(g, "#3f6046", x - 1, y - r, r - 3); if (r > 4) R("#ff9f80", x - r + 2, y - r * 2 + 4, 2, 1);
+  };
+
+  // --- daleko: Kunětická hora s hradem
+  const KX = 168;
+  for (let x = KX - 50; x < KX + 50; x++) {
+    const top = Math.round(Math.max(64, 66 + Math.abs(x - KX) * .7 + Math.sin(x * .4) * .8));
+    R("#5d3a72", x, top, 1, GROUND - top); R("#7a4b86", x, top);
   }
-  // bližší kopce
-  for (let x = 0; x < W; x++) {
-    const h = Math.round(98 + 7 * Math.sin(x * .021 + 2) + 4 * Math.sin(x * .07));
-    col(x, h, "#45305f", "#5d4078");
+  R("#4a2d5e", KX - 7, 58, 14, 8); R("#4a2d5e", KX + 2, 51, 4, 9); R("#4a2d5e", KX - 5, 55, 3, 4);
+  for (let i = KX - 7; i < KX + 7; i += 2) R("#4a2d5e", i, 57);
+  R("#ff9f80", KX - 7, 58, 1, 8); R("#ff9f80", KX + 2, 51, 1, 9); R("#ffcf7a", KX - 2, 61, 1, 2);
+  // --- daleko vpravo: elektrárna Opatovice, nízké domy
+  for (let x = 100; x < W; x += 6) { const t = Math.round(95 + hash(x, 1, 4) * 6); R("#5d3a72", x, t, 6, GROUND - t); }
+  for (const cx of [62, 70]) {
+    for (let y = 56; y < GROUND; y++) { const w = y < 60 ? 3 : 3 + Math.floor((y - 60) / 18); R("#6a4580", cx - Math.floor(w / 2), y, w, 1); }
+    for (const by of [58, 64, 70]) R("#87607f", cx - 1, by, 3, 2);
   }
-  // náš kopec
-  for (let x = 0; x < W; x++) {
-    const h = Math.round(hill(x));
-    col(x, h, "#2a1f44", "#4b3a6e");
-    if (hash(x, 3, 1) < .35) { g.fillStyle = "#2a1f44"; g.fillRect(x, h - 1, 1, 1); }
-    for (let y = h + 3; y < H; y++) if (hash(x, y, 5) < .04) { g.fillStyle = "#3a2c58"; g.fillRect(x, y, 1, 1); }
+  // --- střední vrstva: siluety domů za hlavní řadou
+  for (let x = 0; x < W; x += 7) {
+    const h = 12 + Math.floor(hash(x, 2, 4) * 12), t = GROUND - h;
+    R("#3e2b5a", x, t, 7, h); tri("#3e2b5a", x - 1, t - 4, 9, 4);
+    if (hash(x, 3, 4) < .5) R("#ffcf7a", x + 2, t + 4, 1, 2);
   }
-  // sakura
-  const tx = 44, base = Math.round(hill(tx));
-  for (let y = 66; y <= base; y++) {
-    const w = Math.round(2 + (y - 66) / (base - 66) * 3), cx = Math.round(tx + Math.sin(y / 8) * 1.5);
-    g.fillStyle = "#2c1a2a"; g.fillRect(cx - w, y, w * 2, 1);
-    g.fillStyle = "#4e2f45"; g.fillRect(cx - w + 1, y, 1, 1);
+
+  // --- paneláky vlevo
+  const panel = (x, w, h) => {
+    const t = GROUND - h;
+    R("#5d5670", x, t, w, h); R("#4a4460", x + w - 3, t, 3, h); R("#7a7290", x, t, w, 1);
+    R("#2a2238", x + 3, t - 3, 1, 3); R("#2a2238", x + 1, t - 3, 4, 1);
+    for (let y = t + 3; y < GROUND - 4; y += 5) {
+      R("#4f4864", x, y + 3, w, 1);
+      for (let wx = x + 2; wx < x + w - 2; wx += 4) win(wx, y, 2, 2, .45);
+    }
+  };
+  panel(0, 20, 46);
+
+  // --- zámek na valech
+  for (let x = 18; x < 68; x++) {
+    const t = Math.round(GROUND - 9 + Math.max(0, Math.abs(x - 43) - 18) * 1.1);
+    R("#2f4a3a", x, t, 1, GROUND - t); if (BAYER(x, t) < 2) R("#3f6046", x, t);
   }
-  g.fillStyle = "#2c1a2a";
-  for (let i = 0; i < 14; i++) { g.fillRect(tx - 2 - i, 78 - Math.round(i * .6), 2, 2); g.fillRect(tx + 2 + i, 80 - Math.round(i * .5), 2, 2); }
-  const blobs = [[44, 56, 15], [28, 64, 12], [60, 64, 13], [36, 74, 10], [54, 76, 10], [18, 74, 8], [70, 76, 8], [44, 44, 10]];
-  for (const [x, y, r] of blobs) circle(g, "#7a3560", x, y, r + 1);
-  for (const [x, y, r] of blobs) circle(g, "#c9658f", x, y, r);
-  for (const [x, y, r] of blobs) circle(g, "#e98bb0", x - 2, y - 2, r - 3);
-  for (const [x, y, r] of blobs) if (r > 9) circle(g, "#ffc4da", x - 4, y - 4, r - 8);
-  for (let i = 0; i < 70; i++) {
-    const [bx, by, br] = blobs[i % blobs.length];
-    const a = hash(i, 1, 9) * Math.PI * 2, d = hash(i, 2, 9) * br;
-    g.fillStyle = hash(i, 3, 9) < .5 ? "#ffe3ee" : "#a8487a";
-    g.fillRect(Math.round(bx + Math.cos(a) * d), Math.round(by + Math.sin(a) * d), 1, 1);
-  }
-  // spadlé lístky na kopci
-  for (let i = 0; i < 40; i++) {
-    const x = Math.round(10 + hash(i, 7, 7) * 80), y = Math.round(hill(x) + 1 + hash(i, 8, 7) * 12);
-    g.fillStyle = hash(i, 9, 7) < .5 ? "#e98bb0" : "#c9658f"; g.fillRect(x, y, 1, 1);
+  const cx0 = 28, cw = 30, cTop = GROUND - 9 - 17;
+  R("#c9b89a", cx0, cTop, cw, 17); R("#a8977c", cx0 + cw - 4, cTop, 4, 17); R("#e3d2b0", cx0, cTop, 1, 17);
+  for (let y = cTop + 2; y < cTop + 17; y += 2) for (let x = cx0 + 1; x < cx0 + cw - 4; x += 2) if ((x + y) % 4 === 0) R("#b9a888", x, y);
+  for (let x = cx0 + 3; x < cx0 + cw - 3; x += 5) { win(x, cTop + 3, 2, 3, .5); win(x, cTop + 10, 2, 3, .5); }
+  for (let i = 0; i < 12; i++) { const w = cw + 2 - Math.round(i * 1.0); R(i < 1 ? "#ff9f80" : (i % 3 ? "#6e3431" : "#5a2a28"), cx0 - 1 + Math.round((cw + 2 - w) / 2), cTop - 12 + i, w, 1); }
+  R("#bfae8e", 41, cTop - 22, 5, 10); R("#9a8a6e", 44, cTop - 22, 2, 10); win(42, cTop - 19, 1, 2, .8);
+  tri("#3f4a58", 40, cTop - 30, 7, 8); R("#d6b04a", 43, cTop - 32, 1, 2);
+  tree(20, GROUND - 6, 5); tree(64, GROUND - 6, 6); tree(70, GROUND, 4);
+
+  // --- domy na Pernštýnském náměstí
+  const facades = ["#c7a56a", "#b98a8e", "#d6cdb4", "#8fa58c", "#93a1b8", "#c99a7a"];
+  const house = (x, w, h, col, type) => {
+    const t = GROUND - h;
+    R(col, x, t, w, h); R("#00000026", x + w - 2, t, 2, h); R("#ffffff22", x, t, 1, h);
+    for (let y = t + 3; y < GROUND - 7; y += 6) { R("#ffffff26", x, y - 2, w, 1); for (let wx = x + 2; wx < x + w - 2; wx += 3) win(wx, y, 1, 3, .5); }
+    R("#2a2238", x + Math.floor(w / 2) - 1, GROUND - 5, 3, 5);
+    if (type === "gable") { tri("#6e3431", x - 1, t - 7, w + 2, 7); R("#ff9f80", x + Math.floor(w / 2), t - 7); }
+    else if (type === "stepped") { for (let s = 0; s < 3; s++) R(col, x + 1 + s * 2, t - 3 - s * 2, w - 2 - s * 4, 3); R("#ff9f80", x + 5, t - 7, w - 10 > 0 ? w - 10 : 1, 1); }
+    else { tri(col, x, t - 6, w, 6); circle(g, col, x + Math.floor(w / 2), t - 6, 2); R("#ffffff33", x + Math.floor(w / 2), t - 8); }
+  };
+  house(72, 10, 22, facades[0], "stepped");
+  house(82, 8, 18, facades[1], "gable");
+  house(90, 11, 24, facades[2], "curved");
+
+  // --- Zelená brána
+  R("#c4ad84", 101, GROUND - 24, 11, 24); R("#a08b66", 109, GROUND - 24, 3, 24);
+  tri("#6e3431", 100, GROUND - 31, 13, 7); R("#2a1f2e", 104, GROUND - 9, 4, 9); R("#2a1f2e", 105, GROUND - 10, 2, 1);
+  win(103, GROUND - 19, 1, 3, .6); win(108, GROUND - 19, 1, 3, .4);
+  R("#bfa57a", 102, GROUND - 38, 4, 12); tri("#3f4a58", 101, GROUND - 46, 6, 8); R("#d6b04a", 103, GROUND - 48, 1, 2);
+  const bx = 112, bw = 14, bTop = 66;
+  R("#cdb98f", bx, bTop, bw, GROUND - bTop); R("#a8936e", bx + bw - 4, bTop, 4, GROUND - bTop); R("#ff9f80", bx, bTop, 1, GROUND - bTop);
+  for (let y = bTop + 1; y < GROUND; y += 3) { R("#e8d4a8", bx + 1, y, 2, 2); R("#8f7c5c", bx + bw - 2, y, 2, 2); }
+  R("#2a1f2e", bx + 4, GROUND - 13, 6, 13); R("#2a1f2e", bx + 5, GROUND - 14, 4, 1);
+  win(bx + 6, 82, 1, 4, .7); win(bx + 6, 92, 1, 3, .3);
+  R("#8a7a5a", bx - 1, bTop - 1, bw + 2, 2);
+  R("#bfa982", bx - 1, bTop - 5, bw + 2, 4);
+  for (let x = bx; x < bx + bw; x += 2) R("#5a4a3a", x, bTop - 4, 1, 2);
+  for (const tx of [bx - 1, bx + bw - 2]) { R("#cdb98f", tx, bTop - 10, 3, 6); tri("#3f4a58", tx - 1, bTop - 15, 5, 5); R("#d6b04a", tx + 1, bTop - 16); }
+  for (let y = bTop - 5, w = 10; y > 50; y--) { const ww = Math.round(4 + (y - 50) / (bTop - 5 - 50) * 6); R("#3f4a58", 119 - Math.floor(ww / 2), y, ww, 1); R("#5c6b7c", 119 - Math.floor(ww / 2), y, 1, 1); }
+  R("#4a5666", 116, 46, 6, 4); R("#2a2238", 117, 47, 4, 2); WINDOWS.push({ x: 118, y: 47, w: 2, h: 2, lit: true });
+  R("#3f4a58", 115, 50, 8, 1);
+  tri("#3f4a58", 117, 40, 4, 6); R("#3f4a58", 118, 36, 2, 4); R("#3f4a58", 119, 34, 1, 2);
+  R("#e8c04a", 118, 33, 2, 2); R("#e8c04a", 119, 31, 1, 2);
+
+  // --- domy za branou
+  house(126, 7, 20, facades[4], "gable");
+  house(133, 8, 23, facades[1], "stepped");
+
+  // --- kostel sv. Bartoloměje
+  R("#a8977a", 149, GROUND - 18, 18, 18); R("#8a7a62", 164, GROUND - 18, 3, 18);
+  for (let x = 152; x < 164; x += 4) win(x, GROUND - 14, 1, 6, .6);
+  for (let i = 0; i < 8; i++) R(i === 0 ? "#ff9f80" : "#6e3431", 148 + Math.round(i * .3), GROUND - 26 + i, 20 - Math.round(i * .6), 1);
+  R("#bfae8e", 141, 56, 8, GROUND - 56); R("#9a8a6e", 146, 56, 3, GROUND - 56); R("#ff9f80", 141, 56, 1, GROUND - 56);
+  win(144, 62, 1, 3, .5); win(144, 74, 1, 3, .3); circle(g, "#efe6d0", 145, 68, 2); R("#2a2238", 145, 67, 1, 2);
+  R("#8a7a5a", 140, 55, 10, 1);
+  tri("#3f4a58", 140, 46, 10, 9); R("#3f4a58", 144, 43, 2, 3); R("#e8c04a", 144, 40, 1, 3); R("#e8c04a", 143, 41, 3, 1);
+  tree(169, GROUND, 5);
+
+  // --- Automatické mlýny
+  const mx = 174, mw = 30, mTop = GROUND - 26;
+  R("#d8c9a8", mx, mTop, mw, 26); R("#b5a684", mx + mw - 3, mTop, 3, 26);
+  for (const y of [mTop, mTop + 9, mTop + 18]) R("#9a4a3a", mx, y, mw, 1);
+  for (let y = mTop + 3; y < GROUND - 3; y += 9) for (let x = mx + 2; x < mx + mw - 3; x += 4) win(x, y, 2, 4, .55);
+  R("#bfae8e", mx - 1, mTop - 2, mw + 2, 2);
+  const tx0 = 192;
+  R("#d8c9a8", tx0, 60, 10, mTop - 60); R("#b5a684", tx0 + 7, 60, 3, mTop - 60); R("#ff9f80", tx0, 60, 1, mTop - 60);
+  R("#9a4a3a", tx0, 64, 10, 1); R("#efe6d0", tx0 + 1, 66, 8, 3); for (let x = tx0 + 2; x < tx0 + 9; x += 2) R("#5a3a3a", x, 67);
+  win(tx0 + 4, 72, 2, 3, .7);
+  for (let i = 0; i < 8; i++) R(i === 0 ? "#ff9f80" : "#8a3a32", tx0 - 1 + Math.round(i * .7), 52 + i, 12 - Math.round(i * 1.4) + (i > 6 ? 0 : 0), 1);
+  for (let i = 0; i < 8; i++) { const w = 1 + Math.round(i * 1.5); R(i === 0 ? "#ff9f80" : "#8a3a32", tx0 + 5 - Math.floor(w / 2), 52 + i, w, 1); }
+  R("#5a2a28", 179, mTop - 8, 3, 6);
+
+  // --- panelák vpravo
+  panel(208, 30, 50);
+  tree(205, GROUND, 4);
+
+  // --- nábřežní zeď
+  R("#5f5468", 0, GROUND, W, WATER_Y - GROUND); R("#8a7d8c", 0, GROUND, W, 1);
+  for (let y = GROUND + 2; y < WATER_Y; y += 3) for (let x = (y % 6) * 2; x < W; x += 9) R("#4f4558", x, y, 1, 3);
+  R("#4f4558", 0, GROUND + 2, W, 1);
+  for (let x = 6; x < W; x += 22) { R("#2a2238", x, GROUND - 7, 1, 7); R("#2a2238", x - 1, GROUND - 8, 3, 1); }
+  return c;
+}
+
+function buildBank() {
+  const c = newCanvas(), g = c.getContext("2d");
+  const R = (col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  R("#3a3248", 0, BANK_Y, W, H - BANK_Y);
+  R("#7a6d7e", 0, BANK_Y, W, 2); R("#5a4f62", 0, BANK_Y + 2, W, 1);
+  for (let y = BANK_Y + 4; y < H; y += 3) for (let x = (y % 2) * 3; x < W; x += 6) { R("#463d56", x, y, 5, 2); R("#524866", x, y, 4, 1); }
+  // zábradlí
+  R("#1d1626", 0, BANK_Y - 5, W, 1);
+  for (let x = 2; x < W; x += 8) R("#1d1626", x, BANK_Y - 5, 1, 6);
+  // lavička
+  R("#1d1626", 192, 147, 20, 2); R("#5a3a2a", 192, 146, 20, 1); R("#1d1626", 192, 150, 20, 2); R("#5a3a2a", 192, 149, 20, 1);
+  R("#1d1626", 194, 152, 2, 5); R("#1d1626", 208, 152, 2, 5);
+  // lampy
+  for (const lx of [10, 228]) {
+    R("#1d1626", lx, 116, 2, 42); R("#1d1626", lx - 1, 156, 4, 2);
+    R("#1d1626", lx - 2, 110, 6, 7); R("#ffe7a0", lx - 1, 111, 4, 5); R("#fff6d0", lx, 112, 2, 2);
+    R("#1d1626", lx - 2, 109, 6, 1); R("#1d1626", lx, 107, 2, 2);
   }
   return c;
 }
-const TITLE_SKY = buildTitleSky(), TITLE_FG = buildTitleFg();
+
+const SKY = buildSky(), CITY = buildCity(), BANK = buildBank();
+const CITY_LIVE = newCanvas(W, WATER_Y), CL = CITY_LIVE.getContext("2d");
 const STARS = [];
-for (let i = 0; STARS.length < 48 && i < 400; i++) {
-  const x = Math.floor(hash(i, 0, 3) * W), y = Math.floor(hash(i, 1, 3) * 62);
-  if (Math.hypot(x - 204, y - 58) < 19) continue;
+for (let i = 0; STARS.length < 44 && i < 400; i++) {
+  const x = Math.floor(hash(i, 0, 3) * W), y = Math.floor(hash(i, 1, 3) * 56);
+  if (Math.hypot(x - 214, y - 50) < 15) continue;
   STARS.push({ x, y, big: hash(i, 2, 3) < .18, sp: .5 + hash(i, 3, 3), ph: hash(i, 4, 3) * 6.3 });
 }
-const PETALS = Array.from({ length: 26 }, (_, i) => ({ x: hash(i, 0, 21) * W, y: hash(i, 1, 21) * H, v: .25 + hash(i, 2, 21) * .35, ph: hash(i, 3, 21) * 6.3 }));
+const SMOKE = [];
 let shoot = null;
 function updateTitleFx() {
   if (state !== "title") return;
-  for (const p of PETALS) {
-    p.x += p.v + Math.sin(frame / 30 + p.ph) * .3; p.y += p.v * .8;
-    if (p.x > W + 2 || p.y > H + 2) { p.x = Math.random() * W * .6 - 20; p.y = -3; }
-  }
-  if (!shoot && Math.random() < .004) shoot = { x: 60 + Math.random() * 150, y: 4 + Math.random() * 20, t: 0 };
+  if (frame % 50 === 0) { WINDOWS[Math.floor(Math.random() * WINDOWS.length)].lit ^= true; }
+  if (frame % 9 === 0) for (const cx of [62, 70]) SMOKE.push({ x: cx + Math.random() * 2 - 1, y: 54, r: 1, life: 160 });
+  for (const s of SMOKE) { s.x -= .1 + Math.random() * .05; s.y -= .08; s.r = Math.min(4, s.r + .02); s.life--; }
+  while (SMOKE.length && SMOKE[0].life <= 0) SMOKE.shift();
+  if (!shoot && Math.random() < .004) shoot = { x: 60 + Math.random() * 120, y: 4 + Math.random() * 30, t: 0 };
   if (shoot && ++shoot.t > 28) shoot = null;
 }
 function drawTitle() {
-  ctx.drawImage(TITLE_SKY, 0, 0);
+  ctx.drawImage(SKY, 0, 0);
   for (const s of STARS) {
     const v = Math.sin(frame / 30 * s.sp + s.ph);
     if (v < -.4) continue;
@@ -651,56 +713,85 @@ function drawTitle() {
   if (shoot) {
     for (let i = 0; i < 8; i++) {
       const k = shoot.t - i * .6; if (k < 0) continue;
-      ctx.globalAlpha = 1 - i / 8;
-      px(ctx, "#fff", Math.round(shoot.x - k * 3), Math.round(shoot.y + k * 1.4));
+      ctx.globalAlpha = 1 - i / 8; px(ctx, "#fff", Math.round(shoot.x - k * 3), Math.round(shoot.y + k * 1.4));
     }
     ctx.globalAlpha = 1;
   }
-  ctx.drawImage(TITLE_FG, 0, 0);
+  for (const s of SMOKE) { ctx.globalAlpha = Math.min(.5, s.life / 200); circle(ctx, "#8a6a96", Math.round(s.x), Math.round(s.y), Math.round(s.r)); }
+  ctx.globalAlpha = 1;
 
-  // my dva na kopci
-  const fy = Math.round(hill(124)) - 15;
-  ctx.fillStyle = "#00000044";
-  ctx.beginPath(); ctx.ellipse(124, fy + 15, 17, 2, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.drawImage(HER.right[0], 108, fy - 1);
-  ctx.drawImage(HIM.left[0], 125, fy - 1);
-  const hb = Math.round(Math.sin(frame / 14) * 1.5);
-  if (titleT > 60) ctx.drawImage(SMALL_HEART, 122, fy - 10 + hb);
-
-  // světlušky
-  for (let i = 0; i < 10; i++) {
-    if ((frame / 18 + i * 7) % 10 > 6) continue;
-    const x = Math.round(70 + i * 16 + Math.sin(frame / 70 + i) * 8);
-    const y = Math.round(hill(x) + 6 + Math.sin(frame / 50 + i * 2) * 5);
-    ctx.globalAlpha = .35; px(ctx, "#fff3a0", x - 1, y, 3, 1); px(ctx, "#fff3a0", x, y - 1, 1, 3); ctx.globalAlpha = 1;
-    px(ctx, "#fff7c0", x, y);
+  // město + živá okna
+  CL.clearRect(0, 0, W, WATER_Y);
+  CL.drawImage(CITY, 0, 0);
+  for (const w of WINDOWS) if (w.lit) {
+    CL.fillStyle = "#ffd98a"; CL.fillRect(w.x, w.y, w.w, w.h);
+    CL.fillStyle = "#fff0c0"; CL.fillRect(w.x, w.y, w.w, 1);
   }
+  // blikající světla na komínech, lampy na nábřeží
+  if (frame % 60 < 30) { CL.fillStyle = "#ff4a4a"; CL.fillRect(62, 55, 1, 1); CL.fillRect(70, 55, 1, 1); }
+  CL.fillStyle = "#ffe7a0"; for (let x = 6; x < W; x += 22) CL.fillRect(x - 1, GROUND - 9, 3, 2);
+  // hodiny na Zelené bráně ukazují skutečný čas
+  const now = new Date(), hx = 119, hy = 74;
+  circle(CL, "#2a2238", hx, hy, 3); circle(CL, "#f4ecd8", hx, hy, 2);
+  CL.fillStyle = "#2a2238";
+  const ang = (v, m) => v / m * Math.PI * 2 - Math.PI / 2;
+  const am = ang(now.getMinutes(), 60), ah = ang(now.getHours() % 12 + now.getMinutes() / 60, 12);
+  CL.fillRect(hx, hy, 1, 1);
+  CL.fillRect(hx + Math.round(Math.cos(am) * 2), hy + Math.round(Math.sin(am) * 2), 1, 1);
+  CL.fillRect(hx + Math.round(Math.cos(ah) * 1), hy + Math.round(Math.sin(ah) * 1), 1, 1);
+  ctx.drawImage(CITY_LIVE, 0, 0);
+
+  // Labe s odrazem města
+  for (let y = WATER_Y; y < BANK_Y; y++) {
+    const k = (y - WATER_Y) / (BANK_Y - WATER_Y);
+    px(ctx, k < .3 ? "#3a2f5c" : k < .65 ? "#2c2650" : "#221d42", 0, y, W, 1);
+  }
+  ctx.globalAlpha = .45;
+  for (let r = 0; r < BANK_Y - WATER_Y; r++) {
+    const sy = Math.round(WATER_Y - 1 - r * 1.7);
+    if (sy < 0) break;
+    const off = Math.round(Math.sin(frame / 18 + r * .8) * (1 + r / 14));
+    ctx.drawImage(CITY_LIVE, 0, sy, W, 1, off, WATER_Y + r, W, 1);
+  }
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 6; i++) {
+    const y = WATER_Y + 3 + i * 4, w = 4 + (i % 3) * 2, x = 214 - w / 2 + Math.round(Math.sin(frame / 15 + i) * 2);
+    px(ctx, "#f5dca8", Math.round(x), y, w, 1);
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = Math.round((hash(i, 5, 5) * W + frame * (.1 + hash(i, 6, 5) * .2)) % W), y = WATER_Y + 2 + Math.floor(hash(i, 7, 5) * 26);
+    px(ctx, "#6a5a90", x, y, 3, 1);
+  }
+
+  // nábřeží a my dva zezadu, jak se díváme na město
+  ctx.drawImage(BANK, 0, 0);
+  for (const lx of [10, 228]) {
+    ctx.globalAlpha = .18 + Math.sin(frame / 25) * .03; circle(ctx, "#ffe7a0", lx + 1, 113, 9); ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = "#00000055";
+  ctx.beginPath(); ctx.ellipse(48, 157, 15, 2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(HER.up[0], 32, 142);
+  ctx.drawImage(HIM.up[0], 48, 142);
 
   // nápis
-  const k = Math.min(1, titleT / 50), e = 1 - Math.pow(1 - k, 3);
-  const lines = wrapWords(CONFIG.title.toUpperCase(), 18);
-  let ly = Math.round(8 - (1 - e) * 70 + (k === 1 ? Math.sin(frame / 40) * 1.2 : 0));
-  for (const l of lines) {
-    drawText(l, 120, ly, { scale: 2, fill: ["#fff3f8", "#ffb3cc"], outline: "#3a2a44", shadow: "#e8607f" });
+  const k = Math.min(1, titleT / 40), e = 1 - Math.pow(1 - k, 3);
+  let ly = Math.round(6 - (1 - e) * 50);
+  for (const l of wrapWords(CONFIG.title.toUpperCase(), 18)) {
+    drawText(l, 120, ly, { scale: 2, fill: ["#ffffff", "#ffd9b0"], outline: "#1d1626", shadow: "#a0447c" });
     ly += 20;
   }
-  if (titleT > 40) drawText(CONFIG.subtitle.toUpperCase(), 120, ly + 2, { fill: "#ffd6e4", outline: "#3a2a44" });
 
   // menu
-  if (titleT > 60 && !dlg.active) {
-    const items = CONFIG.menu, top = 124, h = items.length * 11 + 6;
-    ctx.globalAlpha = .82; px(ctx, "#1d1626", 78, top - 4, 84, h); ctx.globalAlpha = 1;
-    px(ctx, "#ffd6e4", 79, top - 4, 82, 1); px(ctx, "#ffd6e4", 79, top - 5 + h, 82, 1);
-    px(ctx, "#ffd6e4", 78, top - 3, 1, h - 2); px(ctx, "#ffd6e4", 161, top - 3, 1, h - 2);
+  if (titleT > 45 && !dlg.active) {
+    const items = CONFIG.menu, top = 117, h = items.length * 11 + 6;
+    ctx.globalAlpha = .85; px(ctx, "#1d1626", 80, top - 4, 80, h); ctx.globalAlpha = 1;
+    px(ctx, "#d9d0e6", 81, top - 4, 78, 1); px(ctx, "#d9d0e6", 81, top - 5 + h, 78, 1);
+    px(ctx, "#d9d0e6", 80, top - 3, 1, h - 2); px(ctx, "#d9d0e6", 159, top - 3, 1, h - 2);
     items.forEach((it, i) => {
       const sel = i === menuSel;
-      drawText(it.toUpperCase(), 124, top + i * 11, { fill: sel ? "#ffffff" : "#9a86a8" });
-      if (sel && Math.floor(frame / 20) % 3 !== 2) ctx.drawImage(SMALL_HEART, 84, top + 2 + i * 11);
+      drawText(it.toUpperCase(), 124, top + i * 11, { fill: sel ? "#ffffff" : "#8a7d9a" });
+      if (sel && Math.floor(frame / 20) % 3 !== 2) drawText("▶", 89, top + i * 11, { fill: "#ffd98a" });
     });
-  }
-  for (const p of PETALS) {
-    const fl = Math.floor(frame / 12 + p.ph * 3) % 2;
-    px(ctx, p.v > .45 ? "#ffd3e3" : "#f3a3c3", Math.round(p.x), Math.round(p.y), fl ? 2 : 1, fl ? 1 : 2);
   }
 }
 function fadeTo(color, dur, cb) { fade = { t: 0, dur, color, cb, phase: "out" }; }
@@ -737,9 +828,9 @@ const SFX = {
   blip: () => sfx([84], .03, "square", .02),
   ok: () => sfx([79, 84], .05),
   bump: () => sfx([40], .08, "square", .04),
-  heart: () => sfx([72, 76, 79, 84, 88], .07, "square", .05),
+  star: () => sfx([72, 76, 79, 84, 88], .07, "square", .05),
   gate: () => sfx([60, 64, 67, 72, 67, 72, 76, 79], .09, "triangle", .08),
-  love: () => sfx([72, 76, 79, 84, 79, 84, 88, 91], .12, "triangle", .08),
+  win: () => sfx([72, 76, 79, 84, 79, 84, 88, 91], .12, "triangle", .08),
   power: () => sfx([36, 48], .05, "square", .05),
   chime: () => { sfx([88], .18, "triangle", .09); setTimeout(() => sfx([93], .3, "triangle", .09), 140); },
 };
@@ -819,15 +910,15 @@ function fit() {
 addEventListener("resize", fit); fit();
 
 // ------------------------------------------------------------ world state
-const MEMORY_SPOTS = [[10, 10], [8, 1], [27, 3], [19, 17], [4, 16]];
-let state, titleT = 0, menuSel = 0, bootT = 0, fade = null, P, entities, found, particles, frame, camX, camY, endT, bumpCd;
+const STAR_SPOTS = [[10, 10], [8, 1], [27, 3], [19, 17], [4, 16]];
+let state, titleT = 0, menuSel = 0, fade = null, P, entities, found, particles, frame, camX, camY, endT, bumpCd;
 
 function reset() {
   state = "title"; titleT = 0; menuSel = 0;
   P = { x: 5, y: 9, px: 5 * T, py: 9 * T, fx: 5, fy: 9, dir: "down", moving: false, prog: 0, turn: 0, step: 0, wasMoving: false };
   found = 0; particles = []; frame = 0; endT = 0; bumpCd = 0;
   gateOpen = false; renderMap();
-  entities = MEMORY_SPOTS.map(([x, y], i) => ({ kind: "memory", x, y, visible: true, phase: i * 1.3 }));
+  entities = STAR_SPOTS.map(([x, y], i) => ({ kind: "star", x, y, visible: true, phase: i * 1.3 }));
   entities.push({ kind: "cat", x: 18, y: 6, visible: true });
   entities.push({ kind: "him", x: 25, y: 13, dir: "down", visible: false });
   $("end").hidden = true; $("end").classList.remove("show");
@@ -905,25 +996,25 @@ function closeDialog() {
 
 // ------------------------------------------------------------ interactions
 const TILE_TALK = {
-  S: ["„Park vzpomínek“", "Najdi 5 zářících srdíček. Každé schovává jednu vzpomínku."],
-  "~": ["Hladina se klidně třpytí. Na chvíli se v ní uvidíš usmívat."],
-  T: ["Starý strom. Někdo do jeho kůry kdysi vyřezal malé srdíčko."],
-  C: ["Sakura v plném květu. Všude kolem padají růžové lístky."],
+  S: ["„Městský park“", "Najdi 5 zlatých hvězd a otevři bránu do zahrady."],
+  "~": ["Hladina se klidně třpytí. Plavat se tu nedá."],
+  T: ["Starý mohutný strom. Šplhat se na něj nevyplatí."],
+  C: ["Sakura v plném květu."],
   h: ["Živý plot plný drobných kvítků. Tudy se neprojde."],
-  B: ["Lavička pro dva. Vypadá jako ideální místo na dlouhé povídání."],
+  B: ["Lavička. Na odpočinek teď není čas."],
 };
 function interact() {
   const [dx, dy] = DIRS[P.dir];
   const tx = P.x + dx, ty = P.y + dy;
   const e = entities.find(en => en.visible && en.x === tx && en.y === ty);
   if (e) {
-    if (e.kind === "memory") return pickMemory(e);
+    if (e.kind === "star") return pickStar(e);
     if (e.kind === "cat") return say([{ name: "Kočička", text: "Mňau!" }, "(Kočička se ti otře o nohy. Zdá se, že tě má ráda.)"]);
     if (e.kind === "him") return finale(e);
   }
   const ch = tileAt(tx, ty);
   if (ch === "G" && !gateOpen)
-    return say(["Branka do zahrady je zamčená.", `Na zámku je pět důlků ve tvaru srdíček. Zaplněné: ${found}/5.`]);
+    return say(["Branka do zahrady je zamčená.", `Na zámku je pět důlků ve tvaru hvězd. Zaplněné: ${found}/5.`]);
   if (TILE_TALK[ch]) say(TILE_TALK[ch]);
 }
 function burst(x, y, n, kind) {
@@ -932,15 +1023,13 @@ function burst(x, y, n, kind) {
     particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - .8, life: 50 + Math.random() * 30, kind });
   }
 }
-function pickMemory(e) {
+function pickStar(e) {
   e.visible = false;
-  SFX.heart();
-  burst(e.x * T + 8, e.y * T + 6, 14, "heart");
-  const m = CONFIG.memories[found] || { title: "Vzpomínka", text: ["..."] };
+  SFX.star();
+  burst(e.x * T + 8, e.y * T + 6, 14, "star");
   found++;
-  const pages = [{ name: "♥ " + m.title, text: m.text[0] }, ...m.text.slice(1).map(t => ({ name: "♥ " + m.title, text: t }))];
-  say(pages, () => {
-    if (found === MEMORY_SPOTS.length) say(CONFIG.allFound, openGate);
+  say([`Zlatá hvězda! (${found}/${STAR_SPOTS.length})`], () => {
+    if (found === STAR_SPOTS.length) say(CONFIG.allFound, openGate);
   });
 }
 function openGate() {
@@ -950,18 +1039,13 @@ function openGate() {
   const him = entities.find(e => e.kind === "him");
   him.visible = true;
   burst(gx * T + 8, gy * T + 8, 20, "spark");
-  burst(him.x * T + 8, him.y * T + 8, 16, "heart");
+  burst(him.x * T + 8, him.y * T + 8, 16, "star");
   SFX.gate();
 }
 const OPP = { up: "down", down: "up", left: "right", right: "left" };
 function finale(him) {
   him.dir = OPP[P.dir];
-  const pages = CONFIG.finale.map(t => ({ name: CONFIG.ja, text: t }));
-  pages.push({ name: CONFIG.ja, text: CONFIG.question, choices: CONFIG.answers, onChoose: () => {
-    SFX.love();
-    say([{ name: CONFIG.ja, text: CONFIG.answerReply }], () => { state = "ending"; endT = 0; });
-  } });
-  say(pages);
+  say(CONFIG.finale.map(t => ({ name: CONFIG.npc, text: t })), () => { SFX.win(); state = "ending"; endT = 0; });
 }
 
 // ------------------------------------------------------------ update
@@ -1006,17 +1090,11 @@ function update() {
     } else if (fade.t >= fade.dur) fade = null;
   }
   if (state === "off") {
-    if (press.has("a")) { SFX.power(); state = "boot"; bootT = 0; }
-  } else if (state === "boot") {
-    bootT++;
-    if (bootT === 90) SFX.chime();
-    const n1 = CONFIG.boot[0].length, t1 = Math.floor((bootT - 105) / 3), t2 = Math.floor((bootT - 105 - n1 * 3 - 15) / 3);
-    if (((t1 >= 0 && t1 < n1) || (t2 >= 0 && t2 < CONFIG.boot[1].length)) && (bootT - 105) % 3 === 0) SFX.blip();
-    if (!fade && (bootT === 230 || (press.has("a") && bootT > 26))) fadeTo("#fff8f0", 20, enterTitle);
+    if (press.has("a")) { SFX.power(); enterTitle(); fade = { t: 0, dur: 40, color: "#0b0910", phase: "in" }; }
   } else if (state === "title") {
     titleT++;
     if (dlg.active) updateDialog();
-    else if (titleT < 60) { if (press.has("a")) titleT = 60; }
+    else if (titleT < 45) { if (press.has("a")) titleT = 45; }
     else if (!fade) {
       const n = CONFIG.menu.length;
       if (press.has("up") || press.has("down")) { menuSel = (menuSel + (press.has("down") ? 1 : -1) + n) % n; SFX.blip(); }
@@ -1030,13 +1108,13 @@ function update() {
     if (dlg.active) updateDialog(); else updatePlayer();
   } else if (state === "ending") {
     endT++;
-    if (endT % 6 === 0) particles.push({ x: camX + Math.random() * W, y: camY + H + 4, vx: (Math.random() - .5) * .3, vy: -.5 - Math.random() * .6, life: 400, kind: "heart" });
+    if (endT % 6 === 0) particles.push({ x: camX + Math.random() * W, y: camY + H + 4, vx: (Math.random() - .5) * .3, vy: -.5 - Math.random() * .6, life: 400, kind: "star" });
     if (endT === 90) { $("end").hidden = false; requestAnimationFrame(() => $("end").classList.add("show")); }
     if (endT > 240 && press.has("a") && !fade) fadeTo("#000", 30, reset);
   }
   updateTitleFx();
   updateCamera();
-  for (const p of particles) { p.x += p.vx; p.y += p.vy; if (p.kind !== "heart" || state !== "ending") p.vy += .02; p.life--; }
+  for (const p of particles) { p.x += p.vx; p.y += p.vy; if (p.kind !== "star" || state !== "ending") p.vy += .02; p.life--; }
   particles = particles.filter(p => p.life > 0);
   press.clear();
 }
@@ -1048,7 +1126,6 @@ function drawShadow(x, y) {
 }
 function draw() {
   if (state === "off") drawOff();
-  else if (state === "boot") drawBoot();
   else if (state === "title") drawTitle();
   else drawWorld();
   if (fade) {
@@ -1086,11 +1163,11 @@ function drawWorld() {
       continue;
     }
     const e = it.e, x = e.x * T - cx, y = e.y * T - cy;
-    if (e.kind === "memory") {
+    if (e.kind === "star") {
       const b = Math.round(Math.sin(frame / 15 + e.phase) * 2);
       ctx.fillStyle = "#00000026"; ctx.beginPath(); ctx.ellipse(x + 8, y + 13, 4 - b / 2, 1.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#ffd6e455"; ctx.beginPath(); ctx.arc(x + 8, y + 6 + b, 7, 0, Math.PI * 2); ctx.fill();
-      ctx.drawImage(HEART, x + 4, y + 2 + b);
+      ctx.fillStyle = "#ffe9b855"; ctx.beginPath(); ctx.arc(x + 8, y + 6 + b, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(STAR, x + 4, y + 2 + b);
       if ((frame + e.phase * 20) % 50 < 12) {
         const sx = x + 2 + Math.floor(hash(e.x, Math.floor(frame / 50), 1) * 12), sy = y + Math.floor(hash(e.y, Math.floor(frame / 50), 2) * 8);
         px(ctx, "#fff", sx, sy - 1, 1, 3); px(ctx, "#fff", sx - 1, sy, 3, 1);
@@ -1101,13 +1178,11 @@ function drawWorld() {
     } else if (e.kind === "him") {
       drawShadow(x, y);
       ctx.drawImage(HIM[e.dir][0], x, y - 2);
-      if (state === "play" && !dlg.active && frame % 60 < 40) ctx.drawImage(SMALL_HEART, x + 6, y - 9);
+      if (state === "play" && !dlg.active && frame % 60 < 40) ctx.drawImage(SPARKLE, x + 6, y - 9);
     }
   }
 
   if (state === "ending") {
-    const b = Math.round(Math.sin(frame / 12) * 1.5);
-    ctx.drawImage(HEART, Math.round(P.px) - cx + 4, Math.round(P.py) - cy - 14 + b);
     ctx.globalAlpha = Math.min(endT / 120, .35);
     ctx.fillStyle = "#3a2a44"; ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = 1;
@@ -1115,13 +1190,13 @@ function drawWorld() {
 
   for (const p of particles) {
     const x = Math.round(p.x - cx), y = Math.round(p.y - cy);
-    if (p.kind === "heart") ctx.drawImage(SMALL_HEART, x - 2, y - 2);
+    if (p.kind === "star") ctx.drawImage(SPARKLE, x - 2, y - 2);
     else { px(ctx, "#fff7b0", x, y - 1, 1, 3); px(ctx, "#fff7b0", x - 1, y, 3, 1); }
   }
 
   if (state === "play") {
     px(ctx, "#3a2a44", 3, 3, 49, 12); px(ctx, "#fff8f0", 4, 4, 47, 10);
-    for (let i = 0; i < MEMORY_SPOTS.length; i++) ctx.drawImage(i < found ? HUD_HEART : HUD_EMPTY, 6 + i * 9, 6);
+    for (let i = 0; i < STAR_SPOTS.length; i++) ctx.drawImage(i < found ? HUD_STAR : HUD_EMPTY, 6 + i * 9, 6);
   }
 }
 
