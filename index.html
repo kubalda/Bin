@@ -22,9 +22,9 @@ body { display: flex; flex-direction: column; align-items: center; justify-conte
 canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
 
 .box {
-  position: absolute; background: #fff8f0; color: #3a2a44;
-  border: calc(var(--s) * 2px) solid #3a2a44;
-  box-shadow: inset 0 0 0 calc(var(--s) * 1px) #c9b8d8;
+  position: absolute; background: #f7e3b5; color: #4a2c1a;
+  border: calc(var(--s) * 2px) solid #4a2c1a;
+  box-shadow: inset 0 0 0 calc(var(--s) * 2px) #b9783f, inset 0 0 0 calc(var(--s) * 3px) #e8b878;
   font-weight: bold; font-size: calc(var(--s) * 7.5px); line-height: 1.35;
 }
 #dlg { left: calc(var(--s) * 4px); right: calc(var(--s) * 4px); bottom: calc(var(--s) * 4px);
@@ -32,7 +32,7 @@ canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; 
 #dlgText { white-space: pre-wrap; overflow: hidden; height: 100%; }
 #dlgName {
   position: absolute; left: calc(var(--s) * 6px); top: calc(var(--s) * -13px);
-  padding: calc(var(--s) * 1px) calc(var(--s) * 5px); background: #3a2a44; color: #ffe9b8;
+  padding: calc(var(--s) * 1px) calc(var(--s) * 5px); background: #4a2c1a; color: #ffe2a8; border: calc(var(--s) * 1px) solid #b9783f;
   font-size: calc(var(--s) * 6.5px);
 }
 #dlgNext { position: absolute; right: calc(var(--s) * 5px); bottom: calc(var(--s) * 2px); color: #d08a3a;
@@ -183,101 +183,183 @@ function flip(src) {
 
 // ------------------------------------------------------------- tiles
 const COL = {
-  grass: "#7ccf5f", grassD: "#5fae48", grassL: "#a2e07e",
-  path: "#e6c98f", pathD: "#c9a86a", pathL: "#f3e0b5",
-  water: "#4f9be0", waterL: "#8cc8f5", foam: "#c8ecff",
-  trunk: "#7a4b2a", trunkD: "#4e2f1a",
-  leaf: "#3f9a4a", leafD: "#2d7438", leafO: "#1f4f2a", leafL: "#7fcc62",
-  sak: "#f7a8c4", sakD: "#e27ea6", sakO: "#a8506f", sakL: "#ffdce9",
-  wood: "#b07a45", woodD: "#6b4423", woodL: "#d29d63",
+  g0: "#356f32", g1: "#468a3a", g2: "#5ca544", g3: "#76bd50", g4: "#9ad766",
+  d0: "#7a4e2c", d1: "#9a6a3c", d2: "#b9864f", d3: "#d3a46a", d4: "#e7c48c",
+  w0: "#2a5fa8", w1: "#3779c4", w2: "#4f95da", w3: "#86c3ef", w4: "#d6f1ff",
+  sand: "#e0c48a", sandD: "#bf9f66",
+  bark0: "#3e2416", bark1: "#5e3a22", bark2: "#7d5130", bark3: "#9c6a40",
+  l0: "#1c4a2c", l1: "#2a6a36", l2: "#3f8a3e", l3: "#5eab48", l4: "#8bd060",
+  s0: "#7a3058", s1: "#b8568a", s2: "#df82ab", s3: "#f5adc9", s4: "#ffdbe9",
+  wood0: "#3e2416", wood1: "#6e4426", wood2: "#94603a", wood3: "#b98552", wood4: "#d6a771",
+  waterL: "#86c3ef",
 };
+const pathLike = ch => ch === "=" || ch === "G";
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; } else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
+  return "#" + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+}
+function outlineCanvas(c, col) {
+  const g = c.getContext("2d"), d = g.getImageData(0, 0, c.width, c.height), a = d.data, cw = c.width, ch = c.height;
+  const op = (x, y) => x >= 0 && y >= 0 && x < cw && y < ch && a[(y * cw + x) * 4 + 3] > 0;
+  const add = [];
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++)
+    if (!op(x, y) && (op(x - 1, y) || op(x + 1, y) || op(x, y - 1) || op(x, y + 1))) add.push([x, y]);
+  g.fillStyle = col; for (const [x, y] of add) g.fillRect(x, y, 1, 1);
+  return c;
+}
 
+// ------------------------------------------------------------ dlaždice
+function tuft(c, x, y, dark) {
+  const [tip, mid, base] = dark ? [COL.g1, COL.g1, COL.g0] : [COL.g4, COL.g3, COL.g3];
+  px(c, tip, x, y - 1); px(c, mid, x - 1, y); px(c, mid, x + 1, y); px(c, base, x, y);
+}
 function grass(c, ox, oy, x, y) {
-  px(c, COL.grass, ox, oy, 16, 16);
-  for (let i = 0; i < 6; i++) {
-    const gx = Math.floor(hash(x, y, i) * 15), gy = Math.floor(hash(x, y, i + 20) * 14);
-    if (hash(x, y, i + 40) < .6) { px(c, COL.grassD, ox + gx, oy + gy + 1); px(c, COL.grassD, ox + gx + 1, oy + gy); }
-    else px(c, COL.grassL, ox + gx, oy + gy);
+  px(c, COL.g2, ox, oy, 16, 16);
+  for (let i = 0; i < 3; i++) {
+    const gx = Math.floor(hash(x, y, i) * 13), gy = Math.floor(hash(x, y, i + 5) * 14), col = hash(x, y, i + 9) < .5 ? COL.g1 : COL.g3;
+    px(c, col, ox + gx, oy + gy, 3, 1); px(c, col, ox + gx + 1, oy + gy + 1, 2, 1);
   }
+  for (let i = 0; i < 6; i++) {
+    const gx = 1 + Math.floor(hash(x, y, i + 20) * 14), gy = 1 + Math.floor(hash(x, y, i + 30) * 14);
+    tuft(c, ox + gx, oy + gy, hash(x, y, i + 40) < .55);
+  }
+  for (let i = 0; i < 4; i++) px(c, COL.g4, ox + Math.floor(hash(x, y, i + 50) * 16), oy + Math.floor(hash(x, y, i + 60) * 16));
+}
+function flower(c, x, y, col) {
+  px(c, COL.g0, x, y + 2, 1, 2); px(c, COL.g1, x - 1, y + 3); px(c, COL.g1, x + 1, y + 3);
+  const dk = shade(col, -.25);
+  px(c, col, x - 1, y); px(c, col, x + 1, y); px(c, col, x, y - 1); px(c, dk, x, y + 1);
+  px(c, "#fff3a0", x, y);
 }
 function flowers(c, ox, oy, x, y) {
   grass(c, ox, oy, x, y);
-  const cols = ["#ff8fb1", "#ffffff", "#ffd24d", "#c89cff"];
-  for (let i = 0; i < 3; i++) {
-    const fx = 2 + Math.floor(hash(x, y, i + 60) * 11), fy = 2 + Math.floor(hash(x, y, i + 70) * 11);
-    const col = cols[Math.floor(hash(x, y, i + 80) * cols.length)];
-    px(c, col, ox + fx - 1, oy + fy); px(c, col, ox + fx + 1, oy + fy);
-    px(c, col, ox + fx, oy + fy - 1); px(c, col, ox + fx, oy + fy + 1);
-    px(c, "#ffef8a", ox + fx, oy + fy);
+  const cols = ["#ff7fa8", "#ffffff", "#ffd24d", "#b98cff", "#ff8a5c"];
+  const n = 2 + Math.floor(hash(x, y, 90) * 3);
+  for (let i = 0; i < n; i++) {
+    const fx = 2 + Math.floor(hash(x, y, i + 60) * 12), fy = 2 + Math.floor(hash(x, y, i + 70) * 10);
+    flower(c, ox + fx, oy + fy, cols[Math.floor(hash(x, y, i + 80) * cols.length)]);
   }
 }
 function path(c, ox, oy, x, y) {
-  px(c, COL.path, ox, oy, 16, 16);
-  for (let i = 0; i < 5; i++) {
-    const gx = Math.floor(hash(x, y, i + 90) * 15), gy = Math.floor(hash(x, y, i + 99) * 15);
-    px(c, i % 2 ? COL.pathD : COL.pathL, ox + gx, oy + gy, 2, 1);
+  px(c, COL.d2, ox, oy, 16, 16);
+  for (let i = 0; i < 14; i++) {
+    const gx = Math.floor(hash(x, y, i + 90) * 16), gy = Math.floor(hash(x, y, i + 99) * 16), v = hash(x, y, i + 120);
+    px(c, v < .45 ? COL.d1 : v < .85 ? COL.d3 : COL.d4, ox + gx, oy + gy, v < .2 ? 2 : 1, 1);
   }
-  // měkký okraj k trávě
-  const walk = ch => ch === "=" || ch === "G";
-  if (!walk(tileAt(x, y - 1))) px(c, COL.pathD, ox, oy, 16, 1);
-  if (!walk(tileAt(x, y + 1))) px(c, COL.pathD, ox, oy + 15, 16, 1);
-  if (!walk(tileAt(x - 1, y))) px(c, COL.pathD, ox, oy, 1, 16);
-  if (!walk(tileAt(x + 1, y))) px(c, COL.pathD, ox + 15, oy, 1, 16);
+  for (let i = 0; i < 3; i++) {
+    const gx = 1 + Math.floor(hash(x, y, i + 130) * 13), gy = 1 + Math.floor(hash(x, y, i + 140) * 13);
+    px(c, COL.d0, ox + gx, oy + gy + 1, 2, 1); px(c, COL.d4, ox + gx, oy + gy, 2, 1);
+  }
+  const n = !pathLike(tileAt(x, y - 1)), s = !pathLike(tileAt(x, y + 1)), w = !pathLike(tileAt(x - 1, y)), e = !pathLike(tileAt(x + 1, y));
+  for (let i = 0; i < 16; i++) {
+    const d = k => 1 + Math.floor(hash(x * 16 + i, y * 16 + k, 71) * 3);
+    if (n) { const k = d(1); px(c, COL.g2, ox + i, oy, 1, k); px(c, COL.d0, ox + i, oy + k, 1, 1); if (hash(i, x, y) < .3) px(c, COL.g3, ox + i, oy + k - 1); }
+    if (s) { const k = d(2); px(c, COL.g2, ox + i, oy + 16 - k, 1, k); px(c, COL.g3, ox + i, oy + 16 - k, 1, 1); }
+    if (w) { const k = d(3); px(c, COL.g2, ox, oy + i, k, 1); px(c, COL.d1, ox + k, oy + i, 1, 1); }
+    if (e) { const k = d(4); px(c, COL.g2, ox + 16 - k, oy + i, k, 1); px(c, COL.d1, ox + 15 - k, oy + i, 1, 1); }
+  }
 }
-function tree(c, ox, oy, x, y, sakura) {
-  if (sakura) flowers(c, ox, oy, x, y); else grass(c, ox, oy, x, y);
-  // stín, kmen
-  c.fillStyle = "#0000002a"; c.fillRect(ox + 3, oy + 13, 10, 3);
-  px(c, COL.trunkD, ox + 6, oy + 10, 4, 5); px(c, COL.trunk, ox + 7, oy + 10, 2, 5);
-  const [o, f, d, l] = sakura ? [COL.sakO, COL.sak, COL.sakD, COL.sakL] : [COL.leafO, COL.leaf, COL.leafD, COL.leafL];
-  const ins = [5, 3, 2, 1, 1, 0, 0, 0, 0, 1, 2, 4];
-  for (let r = 0; r < 12; r++) px(c, o, ox + ins[r], oy + r, 16 - 2 * ins[r], 1);
-  for (let r = 1; r < 11; r++) px(c, r > 7 ? d : f, ox + ins[r] + 1, oy + r, 14 - 2 * ins[r], 1);
-  px(c, l, ox + 4, oy + 3, 2, 1); px(c, l, ox + 3, oy + 4, 2, 2); px(c, l, ox + 9, oy + 2, 2, 1);
-  px(c, d, ox + 7, oy + 5, 2, 1); px(c, d, ox + 11, oy + 6, 1, 2);
-  if (sakura) { px(c, "#fff", ox + 6, oy + 3); px(c, "#fff", ox + 11, oy + 4); px(c, "#fff", ox + 4, oy + 7); }
+function waterBase(c, ox, oy, x, y) {
+  const wl = (dx, dy) => tileAt(x + dx, y + dy) === "~";
+  px(c, COL.w1, ox, oy, 16, 16);
+  for (let yy = 0; yy < 16; yy++) for (let xx = 0; xx < 16; xx++) if (BAYER(xx, yy) === 0 && hash(x * 16 + xx, y * 16 + yy, 3) < .5) px(c, COL.w0, ox + xx, oy + yy);
+  const n = !wl(0, -1), s = !wl(0, 1), w = !wl(-1, 0), e = !wl(1, 0);
+  for (let i = 0; i < 16; i++) {
+    const k = 2 + Math.floor(hash(x * 16 + i, y, 5) * 2);
+    if (n) { px(c, COL.g2, ox + i, oy, 1, k); px(c, COL.g1, ox + i, oy + k - 1); px(c, COL.w0, ox + i, oy + k, 1, 2); }
+    if (s) { px(c, COL.sand, ox + i, oy + 16 - k, 1, k); px(c, COL.w4, ox + i, oy + 15 - k); px(c, COL.sandD, ox + i, oy + 15); }
+    if (w) { px(c, COL.sand, ox, oy + i, k, 1); px(c, COL.sandD, ox, oy + i); px(c, COL.w3, ox + k, oy + i); }
+    if (e) { px(c, COL.sand, ox + 16 - k, oy + i, k, 1); px(c, COL.sandD, ox + 15, oy + i); px(c, COL.w3, ox + 15 - k, oy + i); }
+  }
+  if (!n && !s && !w && !e && hash(x, y, 17) < .35) {
+    const lx = ox + 4 + Math.floor(hash(x, y, 18) * 7), ly = oy + 4 + Math.floor(hash(x, y, 19) * 7);
+    circle(c, COL.g0, lx, ly + 1, 3); circle(c, COL.g2, lx, ly, 3); px(c, COL.g3, lx - 2, ly - 1, 2, 1); px(c, COL.w1, lx, ly - 3, 2, 3);
+    if (hash(x, y, 20) < .5) { px(c, "#ffb3cf", lx - 1, ly - 1, 3, 2); px(c, "#fff0f6", lx, ly - 2); }
+  }
 }
 function hedge(c, ox, oy, x, y) {
   grass(c, ox, oy, x, y);
-  px(c, COL.leafO, ox, oy + 1, 16, 15);
-  px(c, COL.leaf, ox, oy + 2, 16, 11);
-  px(c, COL.leafD, ox, oy + 11, 16, 3);
-  for (let i = 0; i < 6; i++) px(c, COL.leafL, ox + Math.floor(hash(x, y, i) * 14), oy + 3 + Math.floor(hash(x, y, i + 9) * 7), 2, 1);
-  if (hash(x, y, 33) < .7) { const fx = 3 + Math.floor(hash(x, y, 34) * 10); px(c, "#ff8fb1", ox + fx, oy + 5, 2, 2); px(c, "#ffef8a", ox + fx, oy + 5); }
+  c.fillStyle = "#00000033"; c.fillRect(ox, oy + 13, 16, 3);
+  const L = ch => ch === "h";
+  const l = L(tileAt(x - 1, y)), r = L(tileAt(x + 1, y));
+  for (const [bx, by, br] of [[ox + 4, oy + 8, 5], [ox + 11, oy + 8, 5], [ox + 8, oy + 5, 5]]) circle(c, COL.l0, bx, by, br + 1);
+  if (l) px(c, COL.l0, ox, oy + 3, 4, 11); if (r) px(c, COL.l0, ox + 12, oy + 3, 4, 11);
+  for (const [bx, by, br] of [[ox + 4, oy + 8, 5], [ox + 11, oy + 8, 5], [ox + 8, oy + 5, 5]]) circle(c, COL.l1, bx, by, br);
+  if (l) px(c, COL.l1, ox, oy + 4, 4, 9); if (r) px(c, COL.l1, ox + 12, oy + 4, 4, 9);
+  for (const [bx, by, br] of [[ox + 4, oy + 7, 3], [ox + 11, oy + 7, 3], [ox + 7, oy + 4, 3]]) circle(c, COL.l2, bx, by, br);
+  for (let i = 0; i < 9; i++) {
+    const lx = ox + 1 + Math.floor(hash(x, y, i + 3) * 14), ly = oy + 2 + Math.floor(hash(x, y, i + 13) * 10);
+    px(c, hash(x, y, i + 23) < .5 ? COL.l3 : COL.l1, lx, ly, 2, 1);
+  }
+  px(c, COL.l4, ox + 6, oy + 2, 2, 1); px(c, COL.l4, ox + 3, oy + 5);
+  if (hash(x, y, 33) < .6) { const fx = ox + 3 + Math.floor(hash(x, y, 34) * 9), fy = oy + 4 + Math.floor(hash(x, y, 35) * 6); px(c, "#fff", fx, fy); px(c, "#ff9fc0", fx + 3, fy + 2); }
+}
+function post(c, x, y, h) {
+  px(c, COL.wood0, x, y, 4, h); px(c, COL.wood2, x + 1, y + 1, 2, h - 1); px(c, COL.wood3, x + 1, y + 1, 1, h - 2);
+  px(c, COL.wood0, x - 1, y - 1, 6, 2); px(c, COL.wood3, x, y - 1, 4, 1);
 }
 function gate(c, ox, oy, x, y, open) {
   path(c, ox, oy, x, y);
-  if (open) {
-    px(c, COL.woodD, ox, oy + 2, 2, 13); px(c, COL.woodD, ox + 14, oy + 2, 2, 13);
-    return;
+  if (!open) {
+    for (const py of [oy + 4, oy + 9]) { px(c, COL.wood0, ox + 2, py, 12, 3); px(c, COL.wood2, ox + 2, py + 1, 12, 1); px(c, COL.wood3, ox + 2, py, 12, 1); }
+    for (let gx = ox + 4; gx < ox + 13; gx += 3) { px(c, COL.wood0, gx, oy + 2, 2, 12); px(c, COL.wood2, gx, oy + 3, 1, 10); }
+    px(c, "#3a3a44", ox + 7, oy + 7, 3, 3); px(c, "#c9c9d6", ox + 7, oy + 7, 2, 1); px(c, "#ffd24d", ox + 8, oy + 8);
   }
-  for (const gx of [1, 5, 9, 13]) { px(c, COL.woodD, ox + gx, oy + 1, 3, 15); px(c, COL.wood, ox + gx + 1, oy + 2, 1, 13); }
-  px(c, COL.woodD, ox, oy + 4, 16, 3); px(c, COL.woodL, ox, oy + 5, 16, 1);
-  px(c, COL.woodD, ox, oy + 11, 16, 3); px(c, COL.woodL, ox, oy + 12, 16, 1);
-  px(c, "#ffd24d", ox + 7, oy + 7, 3, 3); px(c, "#3a2a44", ox + 8, oy + 8);
+  post(c, ox, oy + 1, 14); post(c, ox + 12, oy + 1, 14);
 }
 function bench(c, ox, oy, x, y) {
   flowers(c, ox, oy, x, y);
-  c.fillStyle = "#0000002a"; c.fillRect(ox + 1, oy + 13, 14, 2);
-  px(c, COL.woodD, ox + 1, oy + 3, 14, 5); px(c, COL.wood, ox + 2, oy + 4, 12, 1); px(c, COL.wood, ox + 2, oy + 6, 12, 1);
-  px(c, COL.woodD, ox, oy + 8, 16, 3); px(c, COL.woodL, ox + 1, oy + 9, 14, 1);
-  px(c, COL.woodD, ox + 2, oy + 11, 2, 3); px(c, COL.woodD, ox + 12, oy + 11, 2, 3);
+  c.fillStyle = "#00000033"; c.fillRect(ox + 1, oy + 13, 15, 3);
+  px(c, COL.wood0, ox + 2, oy + 9, 2, 6); px(c, COL.wood0, ox + 12, oy + 9, 2, 6);
+  px(c, COL.wood0, ox, oy + 1, 16, 7);
+  for (const by of [oy + 2, oy + 5]) { px(c, COL.wood2, ox + 1, by, 14, 2); px(c, COL.wood4, ox + 1, by, 14, 1); }
+  px(c, COL.wood0, ox - 1 + 1, oy + 8, 16, 3); px(c, COL.wood3, ox + 1, oy + 8, 14, 1); px(c, COL.wood2, ox + 1, oy + 9, 14, 1);
+  px(c, "#c9c9d6", ox + 3, oy + 3); px(c, "#c9c9d6", ox + 12, oy + 3);
 }
 function sign(c, ox, oy, x, y) {
   grass(c, ox, oy, x, y);
-  c.fillStyle = "#0000002a"; c.fillRect(ox + 4, oy + 13, 8, 2);
-  px(c, COL.woodD, ox + 7, oy + 9, 2, 6);
-  px(c, COL.woodD, ox + 1, oy + 2, 14, 8); px(c, COL.woodL, ox + 2, oy + 3, 12, 6);
-  px(c, COL.woodD, ox + 4, oy + 5, 8, 1); px(c, COL.woodD, ox + 4, oy + 7, 6, 1);
+  c.fillStyle = "#00000033"; c.fillRect(ox + 4, oy + 13, 9, 3);
+  px(c, COL.wood0, ox + 7, oy + 8, 3, 7); px(c, COL.wood2, ox + 8, oy + 9, 1, 6);
+  px(c, COL.wood0, ox + 1, oy + 1, 15, 9); px(c, COL.wood3, ox + 2, oy + 2, 13, 7); px(c, COL.wood4, ox + 2, oy + 2, 13, 1);
+  px(c, COL.wood2, ox + 2, oy + 5, 13, 1);
+  px(c, COL.wood1, ox + 4, oy + 3, 9, 1); px(c, COL.wood1, ox + 4, oy + 7, 6, 1);
+  px(c, "#c9c9d6", ox + 3, oy + 3); px(c, "#c9c9d6", ox + 13, oy + 3);
 }
-function waterBase(c, ox, oy, x, y) {
-  px(c, COL.water, ox, oy, 16, 16);
-  const w = ch => ch === "~";
-  if (!w(tileAt(x, y - 1))) { px(c, COL.grassD, ox, oy, 16, 1); px(c, COL.foam, ox, oy + 1, 16, 1); }
-  if (!w(tileAt(x, y + 1))) { px(c, COL.foam, ox, oy + 14, 16, 1); px(c, COL.grassD, ox, oy + 15, 16, 1); }
-  if (!w(tileAt(x - 1, y))) { px(c, COL.grassD, ox, oy, 1, 16); px(c, COL.foam, ox + 1, oy, 1, 16); }
-  if (!w(tileAt(x + 1, y))) { px(c, COL.foam, ox + 14, oy, 1, 16); px(c, COL.grassD, ox + 15, oy, 1, 16); }
+function treeBase(c, ox, oy, x, y, sakura) {
+  if (sakura) flowers(c, ox, oy, x, y); else grass(c, ox, oy, x, y);
+  c.fillStyle = "#00000038";
+  c.beginPath(); c.ellipse(ox + 8, oy + 13, 9, 3, 0, 0, Math.PI * 2); c.fill();
+  if (sakura) for (let i = 0; i < 4; i++) px(c, COL.s3, ox + Math.floor(hash(x, y, i + 7) * 16), oy + Math.floor(hash(x, y, i + 8) * 16));
 }
+
+// velké stromy jako objekty (32×44), aby za ně postava mohla zajít
+function buildTree(sakura, seed) {
+  const c = newCanvas(32, 44), g = c.getContext("2d");
+  const R = (col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  R(COL.bark0, 12, 26, 8, 17); R(COL.bark1, 13, 26, 6, 16); R(COL.bark2, 13, 27, 2, 15); R(COL.bark3, 13, 29, 1, 8);
+  R(COL.bark0, 10, 40, 3, 3); R(COL.bark0, 19, 40, 3, 3); R(COL.bark1, 11, 40, 2, 2); R(COL.bark1, 19, 40, 2, 2);
+  R(COL.bark0, 16, 31, 1, 6); R(COL.bark0, 14, 36, 1, 4);
+  const [o, b, m, l, h] = sakura ? [COL.s0, COL.s1, COL.s2, COL.s3, COL.s4] : [COL.l0, COL.l1, COL.l2, COL.l3, COL.l4];
+  const blobs = [[16, 15, 11], [7, 19, 6], [25, 19, 6], [10, 9, 7], [22, 9, 7], [16, 22, 8], [16, 5, 6]];
+  for (const [x, y, r] of blobs) circle(g, o, x, y, r + 1);
+  for (const [x, y, r] of blobs) circle(g, b, x, y, r);
+  for (const [x, y, r] of blobs) circle(g, m, x - 1, y - 2, r - 2);
+  for (const [x, y, r] of blobs) if (r > 4) circle(g, l, x - 2, y - 3, r - 5);
+  for (const [x, y, r] of blobs) if (r > 6) circle(g, h, x - 3, y - 4, 1);
+  for (let i = 0; i < 60; i++) {
+    const [bx, by, br] = blobs[i % blobs.length];
+    const a = hash(i, seed, 9) * Math.PI * 2, d = hash(i, seed, 10) * (br - 1);
+    const x = Math.round(bx + Math.cos(a) * d), y = Math.round(by + Math.sin(a) * d);
+    R(hash(i, seed, 11) < .55 ? b : l, x, y, 2, 1);
+  }
+  if (!sakura && seed % 3 === 0) for (const [x, y] of [[9, 12], [22, 15], [15, 20]]) { R("#c23a2a", x, y, 2, 2); R("#ff8a6a", x, y); }
+  if (sakura) for (let i = 0; i < 10; i++) R("#ffffff", Math.floor(4 + hash(i, seed, 12) * 24), Math.floor(2 + hash(i, seed, 13) * 24));
+  return c;
+}
+const TREES = [buildTree(false, 1), buildTree(false, 2), buildTree(false, 3)];
+const SAKURA = buildTree(true, 4);
 
 let gateOpen = false;
 const mapCanvas = document.createElement("canvas");
@@ -288,8 +370,8 @@ function drawTile(x, y) {
   switch (ch) {
     case ",": flowers(mctx, ox, oy, x, y); break;
     case "=": path(mctx, ox, oy, x, y); break;
-    case "T": tree(mctx, ox, oy, x, y, false); break;
-    case "C": tree(mctx, ox, oy, x, y, true); break;
+    case "T": treeBase(mctx, ox, oy, x, y, false); break;
+    case "C": treeBase(mctx, ox, oy, x, y, true); break;
     case "~": waterBase(mctx, ox, oy, x, y); break;
     case "h": hedge(mctx, ox, oy, x, y); break;
     case "G": gate(mctx, ox, oy, x, y, gateOpen); break;
@@ -299,93 +381,100 @@ function drawTile(x, y) {
   }
 }
 function renderMap() { for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) drawTile(x, y); }
-renderMap();
 
-// ------------------------------------------------------------ sprites
-const HEAD = {
-  down: [
-    "......kkkk......",
-    "....kkhhhhkk....",
-    "...khhhhhhhhk...",
-    "..khhhhhhhhhhk..",
-    "..khhsssssshhk..",
-    "..khsesssseshk..",
-    "..khsrssssrshk..",
-    "....kssssssk....",
-  ],
-  up: [
-    "......kkkk......",
-    "....kkhhhhkk....",
-    "...khhhhhhhhk...",
-    "..khhhhhhhhhhk..",
-    "..khhhhhhhhhhk..",
-    "..khhhhhhhhhhk..",
-    "..khhhhhhhhhhk..",
-    "....khhhhhhk....",
-  ],
-  side: [
-    "......kkkk......",
-    "....kkhhhhkk....",
-    "...khhhhhhhhk...",
-    "..khhhhhhhhhhk..",
-    "..khhhhhsssssk..",
-    "..khhhhssssesk..",
-    "..khhhhsssrssk..",
-    "....khhssssk....",
-  ],
-};
-const BODY = {
-  front: [
-    "...kcccccccck...",
-    "..ksccccccccsk..",
-    "..ksccccccccsk..",
-    "...kcccccccck...",
-  ],
-  side: [
-    "....kcccccck....",
-    "....kccsccck....",
-    "....kccsccck....",
-    "....kcccccck....",
-  ],
-};
-const LEGS = {
-  front: [
-    ["...kppppppppk...", "...kppk..kppk...", "...kbbk..kbbk...", "...kkkk..kkkk..."],
-    ["...kppppppppk...", "...kppk..kppk...", "...kbbk..kkkk...", "...kkkk........."],
-    ["...kppppppppk...", "...kppk..kppk...", "...kkkk..kbbk...", ".........kkkk..."],
-  ],
-  side: [
-    ["....kppppppk....", ".....kppppk.....", ".....kbbbbk.....", ".....kkkkkk....."],
-    ["....kppppppk....", "....kppk.kppk...", "...kbbk...kbbk..", "...kkk.....kkk.."],
-    ["....kppppppk....", ".....kppppk.....", ".....kbbbbk.....", ".....kkkkkk....."],
-  ],
-};
-function buildChar(colors, longHair) {
-  const pal = { k: "#2b1d2e", s: "#f6c9a4", e: "#2b1d2e", r: "#f29ca3",
-    h: colors.hair, c: colors.shirt, p: colors.pants, b: "#5a3a2a", f: colors.bow || colors.hair };
-  const make = (head, body, legs, kind) => {
-    const rows = [...head, ...body, ...legs].map(r => r.split(""));
-    if (longHair) {
-      const cols = kind === "side" ? [[1, "k"], [2, "h"], [3, "h"]] : [[1, "k"], [2, "h"], [13, "h"], [14, "k"]];
-      for (let y = 3; y <= 10; y++) for (const [x, v] of cols) rows[y][x] = v;
-      for (const [x] of cols) if (rows[11][x] === ".") rows[11][x] = "k";
-      if (kind === "down") { rows[2][10] = "f"; rows[2][11] = "f"; rows[3][11] = "f"; }
-      if (kind === "up") { rows[2][4] = "f"; rows[2][5] = "f"; rows[3][4] = "f"; }
-      if (kind === "side") { rows[2][4] = "f"; rows[2][5] = "f"; rows[3][5] = "f"; }
-    }
-    return paint(rows.map(r => r.join("")), pal);
-  };
+// ------------------------------------------------------------ postavy 16×32
+// o: { hair, shirt, pants, shoes, skin, long, bow }
+function charFrame(o, dir, f) {
+  const c = newCanvas(16, 32), g = c.getContext("2d");
+  const P = (col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const skin = o.skin || "#f2c7a0", skinD = shade(skin, -.14), hair = o.hair, hairD = shade(hair, -.3), hairL = shade(hair, .28);
+  const shirt = o.shirt, shirtD = shade(shirt, -.22), shirtL = shade(shirt, .2), pants = o.pants, pantsD = shade(pants, -.25), shoes = o.shoes || "#4a2e22";
+  const step = f === 1 ? -1 : f === 3 ? 1 : 0, bob = step ? 1 : 0;
+  const side = dir === "right";
+
+  // vlasy vzadu (dlouhé)
+  if (o.long && dir !== "up") {
+    if (side) { P(hairD, 3, 9 + bob, 6, 12); P(hair, 4, 9 + bob, 4, 11); }
+    else { P(hairD, 2, 8 + bob, 12, 13); P(hair, 3, 8 + bob, 10, 12); }
+  }
+  // nohy
+  if (side) {
+    if (step) {
+      const fx = 8 + step, bx = 6 - step;
+      P(pantsD, bx, 24, 3, 5); P(shoes, bx, 29, 3, 2);
+      P(pants, fx, 24, 3, 5); P(shade(pants, .12), fx, 24, 1, 5); P(shoes, fx, 29, 4, 2);
+    } else { P(pants, 6, 24, 4, 5); P(pantsD, 9, 24, 1, 5); P(shoes, 6, 29, 5, 2); }
+  } else {
+    const ly = step === -1 ? -1 : 0, ry = step === 1 ? -1 : 0;
+    P(pants, 4, 24 + ly, 3, 5); P(pantsD, 6, 24 + ly, 1, 5); P(shoes, 4, 29 + ly, 3, 2);
+    P(pants, 9, 24 + ry, 3, 5); P(pantsD, 11, 24 + ry, 1, 5); P(shoes, 9, 29 + ry, 3, 2);
+  }
+  // trup
+  const ty = 16 + bob;
+  if (side) {
+    P(shirt, 5, ty, 6, 8); P(shirtD, 9, ty, 2, 8); P(shirtL, 5, ty, 1, 7);
+    P(pants, 5, ty + 7, 6, 2); P(pantsD, 5, ty + 7, 6, 1);
+  } else {
+    P(shirt, 3, ty, 10, 8); P(shirtD, 11, ty, 2, 8); P(shirtL, 3, ty, 1, 7);
+    if (dir === "down") { P(shirtL, 6, ty, 4, 1); P(shirtD, 7, ty + 1, 2, 1); }
+    P(pants, 3, ty + 7, 10, 2); P(pantsD, 3, ty + 7, 10, 1);
+  }
+  // ruce
+  if (side) {
+    const ax = 7 + step * 2;
+    P(shirtD, ax, ty + 1, 2, 5); P(shirt, ax, ty + 1, 1, 4); P(skin, ax, ty + 6, 2, 2);
+  } else {
+    const la = step === -1 ? 1 : step === 1 ? -1 : 0;
+    P(shirtD, 1, ty + 1 + la, 2, 5); P(shirt, 1, ty + 1 + la, 1, 4); P(skin, 1, ty + 6 + la, 2, 2);
+    P(shirtD, 13, ty + 1 - la, 2, 5); P(skin, 13, ty + 6 - la, 2, 2);
+  }
+  // krk a hlava
+  const hy = 2 + bob;
+  P(skinD, side ? 7 : 7, hy + 13, 2, 2);
+  const rows = [[4, 8], [3, 10], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [3, 10], [4, 8]];
+  rows.forEach(([x, w], i) => P(skin, (side ? x + 1 : x), hy + i, side ? w - 1 : w, 1));
+  if (dir === "down") {
+    P(skinD, 12, hy + 4, 2, 8); P(skinD, 3, hy + 11, 10, 1);
+    P(hair, 2, hy, 12, 6); P(hair, 4, hy - 1, 8, 1);
+    P(hair, 2, hy + 6, 2, o.long ? 6 : 4); P(hair, 12, hy + 6, 2, o.long ? 6 : 4);
+    for (const bx of [4, 5, 9, 10, 11]) P(hair, bx, hy + 6);
+    P(hairD, 2, hy + 5, 12, 1); for (const bx of [4, 5, 9, 10, 11]) P(hairD, bx, hy + 6);
+    P(hairD, 12, hy + 1, 2, o.long ? 11 : 9); P(hairL, 5, hy + 1, 4, 1); P(hairL, 4, hy + 2, 2, 1);
+    P(skinD, 6, hy + 6, 3, 1);
+    P("#2b1d2e", 4, hy + 8, 2, 2); P("#2b1d2e", 10, hy + 8, 2, 2);
+    P("#ffffff", 4, hy + 8); P("#ffffff", 10, hy + 8);
+    P("#f29c9c", 3, hy + 10); P("#f29c9c", 12, hy + 10);
+    P(shade(skin, -.3), 7, hy + 11, 2, 1);
+    if (o.bow) { P(o.bow, 10, hy - 1, 3, 2); P(shade(o.bow, -.3), 11, hy, 1, 1); }
+  } else if (dir === "up") {
+    P(hair, 2, hy, 12, 13); P(hair, 4, hy - 1, 8, 1);
+    P(hairD, 11, hy + 1, 3, 12); P(hairD, 2, hy + 11, 12, 2); P(hairL, 4, hy + 1, 5, 1); P(hairL, 4, hy + 2, 2, 2);
+    P(hairD, 6, hy + 4, 1, 3); P(hairD, 7, hy + 7, 1, 3); P(hairD, 9, hy + 5, 1, 4); P(hairL, 8, hy + 4, 1, 2);
+    if (o.long) { P(hair, 3, hy + 13, 10, 8); P(hairD, 3, hy + 19, 10, 2); P(hairD, 11, hy + 13, 2, 8); P(hairD, 7, hy + 14, 1, 6); }
+    if (o.bow) { P(o.bow, 4, hy - 1, 3, 2); P(shade(o.bow, -.3), 5, hy, 1, 1); }
+  } else {
+    P(hair, 3, hy, 11, 6); P(hair, 5, hy - 1, 7, 1); P(hair, 3, hy + 6, 6, o.long ? 7 : 6);
+    P(hair, 11, hy + 6, 2, 1); P(hairD, 3, hy + 5, 6, o.long ? 8 : 7); P(hairD, 3, hy + 1, 2, 10);
+    P(hairL, 7, hy + 1, 4, 1); P(hairL, 9, hy + 2, 2, 1);
+    P(skinD, 8, hy + 7, 1, 5);
+    P("#2b1d2e", 11, hy + 8, 1, 2); P("#ffffff", 11, hy + 8);
+    P(skin, 14, hy + 8, 1, 2); P("#f29c9c", 10, hy + 10); P(shade(skin, -.3), 12, hy + 11, 2, 1);
+    if (o.bow) { P(o.bow, 4, hy - 1, 3, 2); P(shade(o.bow, -.3), 5, hy, 1, 1); }
+  }
+  return outlineCanvas(c, "#2a1a1e");
+}
+function buildChar(o) {
   const out = { down: [], up: [], right: [], left: [] };
-  for (let f = 0; f < 3; f++) {
-    out.down.push(make(HEAD.down, BODY.front, LEGS.front[f], "down"));
-    out.up.push(make(HEAD.up, BODY.front, LEGS.front[f], "up"));
-    const r = make(HEAD.side, BODY.side, LEGS.side[f], "side");
+  for (let f = 0; f < 4; f++) {
+    out.down.push(charFrame(o, "down", f));
+    out.up.push(charFrame(o, "up", f));
+    const r = charFrame(o, "right", f);
     out.right.push(r); out.left.push(flip(r));
   }
   return out;
 }
-const HER = buildChar(CONFIG.herColors, true);
-const HIM = buildChar(CONFIG.hisColors, false);
+const HER = buildChar({ ...CONFIG.herColors, long: true });
+const HIM = buildChar({ ...CONFIG.hisColors, long: false });
 
 const CAT = [
   paint([
@@ -798,8 +887,8 @@ function drawTitle() {
   }
   ctx.fillStyle = "#00000055";
   ctx.beginPath(); ctx.ellipse(48, 156, 15, 2, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.drawImage(HER.up[0], 32, 142);
-  ctx.drawImage(HIM.up[0], 48, 142);
+  ctx.drawImage(HER.up[0], 32, 126);
+  ctx.drawImage(HIM.up[0], 49, 126);
 
   // nápis
   const k = Math.min(1, titleT / 40), e = 1 - Math.pow(1 - k, 3);
@@ -1190,8 +1279,8 @@ function update() {
 
 // ------------------------------------------------------------ draw
 function drawShadow(x, y) {
-  ctx.fillStyle = "#00000033";
-  ctx.beginPath(); ctx.ellipse(x + 8, y + 15, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#00000040";
+  ctx.beginPath(); ctx.ellipse(x + 8, y + 14, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
 }
 function draw() {
   if (state === "off") drawOff();
@@ -1213,22 +1302,33 @@ function drawWorld() {
   for (let y = y0; y <= y0 + 11; y++) for (let x = x0; x <= x0 + 16; x++) {
     if (tileAt(x, y) !== "~") continue;
     for (let i = 0; i < 2; i++) {
-      const wx = Math.floor((hash(x, y, i + 200) * 16 + frame / 14 + i * 5) % 12) + 2;
-      const wy = 4 + i * 6 + Math.floor(hash(x, y, i + 210) * 3);
-      px(ctx, COL.waterL, x * T + wx - cx, y * T + wy - cy, 3, 1);
+      const wx = Math.floor((hash(x, y, i + 200) * 16 + frame / 14 + i * 5) % 11) + 3;
+      const wy = 5 + i * 5 + Math.floor(hash(x, y, i + 210) * 3);
+      px(ctx, COL.w2, x * T + wx - cx - 1, y * T + wy - cy, 5, 1);
+      px(ctx, COL.w3, x * T + wx - cx, y * T + wy - cy, 3, 1);
+      if ((frame + i * 37 + x * 13 + y * 7) % 90 < 6) px(ctx, COL.w4, x * T + wx - cx + 1, y * T + wy - cy - 1);
     }
   }
 
   // postavy a předměty seřazené podle y
   const list = entities.filter(e => e.visible).map(e => ({ y: e.y * T, e }));
-  list.push({ y: P.py, player: true });
+  list.push({ y: P.py + .5, player: true });
+  for (let y = y0 - 1; y <= y0 + 13; y++) for (let x = x0 - 2; x <= x0 + 17; x++) {
+    const ch = tileAt(x, y);
+    if ((ch === "T" || ch === "C") && x >= 0 && y >= 0 && x < MW && y < MH) list.push({ y: y * T + .7, tree: ch, x, ty: y });
+  }
   list.sort((a, b) => a.y - b.y);
   for (const it of list) {
+    if (it.tree) {
+      const img = it.tree === "C" ? SAKURA : TREES[Math.floor(hash(it.x, it.ty, 99) * TREES.length)];
+      ctx.drawImage(img, it.x * T - 8 - cx, it.ty * T - (it.ty === 0 ? 14 : 28) - cy);
+      continue;
+    }
     if (it.player) {
-      const f = P.moving ? (P.prog <= 8 ? (P.step % 2 ? 1 : 2) : 0) : 0;
+      const f = P.moving ? (P.prog <= 8 ? (P.step % 2 ? 1 : 3) : 0) : 0;
       const x = Math.round(P.px) - cx, y = Math.round(P.py) - cy;
       drawShadow(x, y);
-      ctx.drawImage(HER[P.dir][f], x, y - 2);
+      ctx.drawImage(HER[P.dir][f], x, y - 17);
       continue;
     }
     const e = it.e, x = e.x * T - cx, y = e.y * T - cy;
@@ -1246,8 +1346,8 @@ function drawWorld() {
       ctx.drawImage(CAT[Math.floor(frame / 40) % 4 === 3 ? 1 : 0], x, y - 1);
     } else if (e.kind === "him") {
       drawShadow(x, y);
-      ctx.drawImage(HIM[e.dir][0], x, y - 2);
-      if (state === "play" && !dlg.active && frame % 60 < 40) ctx.drawImage(SPARKLE, x + 6, y - 9);
+      ctx.drawImage(HIM[e.dir][0], x, y - 17);
+      if (state === "play" && !dlg.active && frame % 60 < 40) ctx.drawImage(SPARKLE, x + 6, y - 24);
     }
   }
 
