@@ -97,10 +97,12 @@ const CONFIG = {
   herColors: { hair: "#7a4527", shirt: "#d0604a", pants: "#3f4f8c", bow: "#ffd24d" },
   hisColors: { hair: "#2e2724", shirt: "#4e8ad0", pants: "#3a3a48" },
   menu: ["Start", "Ovládání"],
-  controls: [
-    { name: "Ovládání", text: "Šipky / WASD (na telefonu kříž) = chůze.\nKrátké ťuknutí jen otočí postavu." },
-    { name: "Ovládání", text: "A (Enter, Z, mezerník) = mluvit, sebrat, pokračovat.\nB (X, Esc) = přeskočit text." },
-    { name: "Ovládání", text: "M = vypnout / zapnout hudbu." },
+  controls: [                  // [klávesy, co dělají] – zobrazí se ve vyskakovacím okně
+    ["ŠIPKY, WASD", "CHŮZE"],
+    ["ENTER, MEZERNÍK", "AKCE / MLUVIT"],
+    ["ESC, X", "ZPĚT / PŘESKOČIT"],
+    ["M", "HUDBA ZAP/VYP"],
+    ["TELEFON", "KŘÍŽ + A / B"],
   ],
 
   intro: [
@@ -434,6 +436,7 @@ Object.entries({
   "!": "..#..|..#..|..#..|..#..|..#..|.....|..#..", "?": ".###.|#...#|....#|...#.|..#..|.....|..#..",
   ",": ".....|.....|.....|.....|.....|..#..|.#...", ":": ".....|..#..|.....|.....|.....|..#..|.....",
   "-": ".....|.....|.....|.###.|.....|.....|.....", "/": "....#|...#.|...#.|..#..|.#...|.#...|#....",
+  "=": ".....|.....|#####|.....|#####|.....|.....", "+": ".....|..#..|..#..|#####|..#..|..#..|.....",
   "▶": ".#...|.##..|.###.|.####|.###.|.##..|.#...",
   "&": ".##..|#..#.|#.#..|.#...|#.#.#|#..#.|.##.#", }).forEach(([k, v]) => { FONT[k] = v.split("|"); });
 const ACCENT = { "Á": "Aa", "É": "Ea", "Í": "Ia", "Ó": "Oa", "Ú": "Ua", "Ý": "Ya", "Č": "Cc", "Ď": "Dc",
@@ -808,7 +811,7 @@ function drawTitle() {
 
   // menu
   if (titleT > 45 && !dlg.active) {
-    const items = CONFIG.menu, top = 117, h = items.length * 11 + 6;
+    const items = CONFIG.menu, top = MENU_TOP, h = items.length * 11 + 6;
     ctx.globalAlpha = .85; px(ctx, "#1d1626", 80, top - 4, 80, h); ctx.globalAlpha = 1;
     px(ctx, "#d9d0e6", 81, top - 4, 78, 1); px(ctx, "#d9d0e6", 81, top - 5 + h, 78, 1);
     px(ctx, "#d9d0e6", 80, top - 3, 1, h - 2); px(ctx, "#d9d0e6", 159, top - 3, 1, h - 2);
@@ -818,6 +821,25 @@ function drawTitle() {
       if (sel && Math.floor(frame / 20) % 3 !== 2) drawText("▶", 89, top + i * 11, { fill: "#ffd98a" });
     });
   }
+  if (showControls) drawControls();
+}
+const MENU_TOP = 117;
+function drawTextL(str, x, y, o) { const c = textCanvas(str, o); ctx.drawImage(c, x - c.pad, y - c.pad); }
+function drawControls() {
+  ctx.globalAlpha = .55; px(ctx, "#0b0910", 0, 0, W, H); ctx.globalAlpha = 1;
+  const x = 14, y = 26, w = 212, h = 112;
+  px(ctx, "#1d1626", x - 2, y - 2, w + 4, h + 4);
+  px(ctx, "#d9d0e6", x - 1, y - 1, w + 2, h + 2);
+  px(ctx, "#2b2340", x, y, w, h);
+  px(ctx, "#3d3258", x, y, w, 14); px(ctx, "#d9d0e6", x, y + 14, w, 1);
+  drawText("OVLÁDÁNÍ", 120, y + 3, { fill: "#ffd98a" });
+  CONFIG.controls.forEach(([k, v], i) => {
+    const ly = y + 22 + i * 14;
+    if (i % 2 === 0) { ctx.globalAlpha = .35; px(ctx, "#3d3258", x + 4, ly - 3, w - 8, 13); ctx.globalAlpha = 1; }
+    drawTextL(k, x + 8, ly, { fill: "#ffffff" });
+    drawTextL(v, x + 104, ly, { fill: "#b8aed0" });
+  });
+  if (Math.floor(frame / 30) % 2 === 0) drawText("ENTER / ESC = ZAVŘÍT", 120, y + h - 12, { fill: "#8a7d9a" });
 }
 function fadeTo(color, dur, cb) { fade = { t: 0, dur, color, cb, phase: "out" }; }
 function enterTitle() {
@@ -922,7 +944,27 @@ dpad.addEventListener("pointerup", dpadEnd);
 dpad.addEventListener("pointercancel", dpadEnd);
 for (const [id, k] of [["btnA", "a"], ["btnB", "b"]])
   $(id).addEventListener("pointerdown", e => { e.preventDefault(); initAudio(); press.add(k); });
-$("screen").addEventListener("pointerdown", () => { initAudio(); if (state !== "play") press.add("a"); });
+function menuHit(e) {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  if (x < 80 || x > 160) return -1;
+  const i = Math.floor((y - MENU_TOP + 3) / 11);
+  return i >= 0 && i < CONFIG.menu.length ? i : -1;
+}
+const menuReady = () => state === "title" && titleT > 45 && !showControls && !dlg.active && !fade;
+$("screen").addEventListener("pointerdown", e => {
+  initAudio();
+  if (state === "play") return;
+  if (state === "title" && showControls) { press.add("b"); return; }
+  if (state === "title") { const i = menuHit(e); if (menuReady() && i >= 0) { menuSel = i; press.add("a"); } else if (titleT <= 45) press.add("a"); return; }
+  press.add("a");
+});
+$("screen").addEventListener("pointermove", e => {
+  if (!menuReady()) return;
+  const i = menuHit(e);
+  if (i >= 0 && i !== menuSel) { menuSel = i; SFX.blip(); }
+  cv.style.cursor = i >= 0 ? "pointer" : "";
+});
 
 // ------------------------------------------------------------ scaling
 function fit() {
@@ -936,10 +978,10 @@ addEventListener("resize", fit); fit();
 
 // ------------------------------------------------------------ world state
 const STAR_SPOTS = [[10, 10], [8, 1], [27, 3], [19, 17], [4, 16]];
-let state, titleT = 0, menuSel = 0, fade = null, P, entities, found, particles, frame, camX, camY, endT, bumpCd;
+let state, titleT = 0, menuSel = 0, showControls = false, fade = null, P, entities, found, particles, frame, camX, camY, endT, bumpCd;
 
 function reset() {
-  state = "title"; titleT = 0; menuSel = 0;
+  state = "title"; titleT = 0; menuSel = 0; showControls = false;
   P = { x: 5, y: 9, px: 5 * T, py: 9 * T, fx: 5, fy: 9, dir: "down", moving: false, prog: 0, turn: 0, step: 0, wasMoving: false };
   found = 0; particles = []; frame = 0; endT = 0; bumpCd = 0;
   gateOpen = false; renderMap();
@@ -1122,11 +1164,13 @@ function update() {
     else if (titleT < 45) { if (press.has("a")) titleT = 45; }
     else if (!fade) {
       const n = CONFIG.menu.length;
-      if (press.has("up") || press.has("down")) { menuSel = (menuSel + (press.has("down") ? 1 : -1) + n) % n; SFX.blip(); }
-      if (press.has("a")) {
+      if (!showControls && (press.has("up") || press.has("down"))) { menuSel = (menuSel + (press.has("down") ? 1 : -1) + n) % n; SFX.blip(); }
+      if (showControls) {
+        if (press.has("a") || press.has("b")) { showControls = false; SFX.ok(); }
+      } else if (press.has("a")) {
         SFX.ok();
         if (menuSel === 0) fadeTo("#000", 24, () => { state = "play"; say(CONFIG.intro); });
-        else say(CONFIG.controls);
+        else showControls = true;
       }
     }
   } else if (state === "play") {
