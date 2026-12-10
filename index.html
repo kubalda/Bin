@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Naše dobrodružství</title>
+<style>
+:root { --s: 3; }
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; background: #1d1626; color: #fff;
+  font-family: "Courier New", ui-monospace, monospace;
+  -webkit-user-select: none; user-select: none; touch-action: manipulation; overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--s) * 7px); }
+#screen {
+  position: relative; width: calc(240px * var(--s)); height: calc(160px * var(--s));
+  box-shadow: 0 0 0 calc(var(--s) * 2px) #f3d6e0, 0 0 0 calc(var(--s) * 4px) #3a2a44, 0 10px 40px #0008;
+  overflow: hidden;
+}
+canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+.box {
+  position: absolute; background: #fff8f0; color: #3a2a44;
+  border: calc(var(--s) * 2px) solid #3a2a44;
+  box-shadow: inset 0 0 0 calc(var(--s) * 1px) #f2a7bb;
+  font-weight: bold; font-size: calc(var(--s) * 7.5px); line-height: 1.35;
+}
+#dlg { left: calc(var(--s) * 4px); right: calc(var(--s) * 4px); bottom: calc(var(--s) * 4px);
+  height: calc(var(--s) * 44px); padding: calc(var(--s) * 5px) calc(var(--s) * 8px); }
+#dlgText { white-space: pre-wrap; overflow: hidden; height: 100%; }
+#dlgName {
+  position: absolute; left: calc(var(--s) * 6px); top: calc(var(--s) * -13px);
+  padding: calc(var(--s) * 1px) calc(var(--s) * 5px); background: #3a2a44; color: #ffd6e4;
+  font-size: calc(var(--s) * 6.5px);
+}
+#dlgNext { position: absolute; right: calc(var(--s) * 5px); bottom: calc(var(--s) * 2px); color: #e8607f;
+  animation: bob .6s steps(2) infinite; }
+@keyframes bob { 50% { transform: translateY(calc(var(--s) * 2px)); } }
+#choice { right: calc(var(--s) * 4px); bottom: calc(var(--s) * 52px); padding: calc(var(--s) * 3px) calc(var(--s) * 8px) calc(var(--s) * 3px) calc(var(--s) * 4px); }
+#choice div { padding-left: calc(var(--s) * 8px); position: relative; }
+#choice div.sel::before { content: "▶"; position: absolute; left: 0; color: #e8607f; }
+
+.overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+#title { background: linear-gradient(#1d1626cc, #3a2a44aa); }
+#title h1 { margin: 0; font-size: calc(var(--s) * 15px); color: #ffd6e4; text-shadow: calc(var(--s) * 1px) calc(var(--s) * 1px) 0 #e8607f, calc(var(--s) * 2px) calc(var(--s) * 2px) 0 #3a2a44; letter-spacing: calc(var(--s) * .5px); }
+#title p { margin: calc(var(--s) * 4px) 0 0; font-size: calc(var(--s) * 6.5px); color: #f3d6e0; }
+#title .start { margin-top: calc(var(--s) * 18px); font-size: calc(var(--s) * 7px); color: #fff; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+#end { background: #1d1626; opacity: 0; transition: opacity 2.5s; pointer-events: none; }
+#end.show { opacity: .88; pointer-events: auto; }
+#end h1 { margin: 0; font-size: calc(var(--s) * 14px); color: #ffd6e4; text-shadow: calc(var(--s) * 2px) calc(var(--s) * 2px) 0 #e8607f; }
+#end p { margin: calc(var(--s) * 4px) calc(var(--s) * 12px) 0; font-size: calc(var(--s) * 7px); color: #f3d6e0; white-space: pre-wrap; }
+#end .small { font-size: calc(var(--s) * 5.5px); color: #b89cc0; margin-top: calc(var(--s) * 12px); }
+[hidden] { display: none !important; }
+
+#help { font-size: 13px; color: #b89cc0; text-align: center; line-height: 1.6; }
+#help b { color: #ffd6e4; }
+
+#pad { display: none; width: min(100vw, 460px); padding: 0 22px; justify-content: space-between; align-items: center; }
+body.touch #pad { display: flex; }
+body.touch #help { display: none; }
+#dpad { position: relative; width: 150px; height: 150px; touch-action: none; }
+#dpad div { position: absolute; background: #3a2a44; border: 3px solid #5a4560; }
+#dpad .h { left: 0; top: 50px; width: 150px; height: 50px; border-radius: 8px; }
+#dpad .v { left: 50px; top: 0; width: 50px; height: 150px; border-radius: 8px; }
+#dpad .c { left: 53px; top: 53px; width: 44px; height: 44px; border: 0; }
+#btns { display: flex; gap: 16px; align-items: flex-end; transform: rotate(-20deg); }
+.btn { width: 66px; height: 66px; border-radius: 50%; background: #e8607f; color: #fff; border: 3px solid #3a2a44;
+  font: bold 24px "Courier New", monospace; display: flex; align-items: center; justify-content: center; touch-action: none; box-shadow: 0 4px 0 #3a2a44; }
+.btn.b { background: #b89cc0; margin-bottom: 26px; }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #3a2a44; }
+</style>
+</head>
+<body>
+<div id="screen">
+  <canvas id="cv" width="240" height="160"></canvas>
+  <div id="dlg" class="box" hidden><div id="dlgName"></div><div id="dlgText"></div><div id="dlgNext">▼</div></div>
+  <div id="choice" class="box" hidden></div>
+  <div id="title" class="overlay">
+    <h1 id="titleText"></h1>
+    <p id="subText"></p>
+    <div class="start">▶ Stiskni A ◀</div>
+  </div>
+  <div id="end" class="overlay" hidden>
+    <h1 id="endTitle"></h1>
+    <p id="endText"></p>
+    <p class="small">♥ Konec ♥<br>(A = hrát znovu)</p>
+  </div>
+</div>
+<div id="help"><b>Šipky / WASD</b> chůze · <b>Z / Enter / mezerník</b> = A (mluvit, sebrat, pokračovat) · <b>X / Esc</b> = B · <b>M</b> hudba</div>
+<div id="pad">
+  <div id="dpad"><div class="h"></div><div class="v"></div><div class="c"></div></div>
+  <div id="btns"><div class="btn b" id="btnB">B</div><div class="btn" id="btnA">A</div></div>
+</div>
+
+<script>
+// =====================================================================
+//  ÚPRAVY: všechno osobní je tady nahoře. Stačí přepsat texty.
+//  {ona} = její jméno/oslovení, {ja} = tvoje jméno.
+// =====================================================================
+const CONFIG = {
+  ona: "Lásko",                 // jak hra oslovuje ji
+  ja: "Já",                     // tvoje jméno (cedulka nad dialogem)
+  title: "Naše dobrodružství",
+  subtitle: "♥ malá hra k našemu výročí ♥",
+  herColors: { hair: "#7a4527", shirt: "#e8607f", pants: "#3f4f8c", bow: "#ffd24d" },
+  hisColors: { hair: "#2e2724", shirt: "#4e8ad0", pants: "#3a3a48" },
+
+  intro: [
+    { name: "Dopis", text: "{ona},\ndnes je náš den. A tak jsem pro tebe připravil malé dobrodružství." },
+    { name: "Dopis", text: "Po tomhle parku jsem schoval 5 zářících srdíček. Každé v sobě nese jednu naši vzpomínku." },
+    { name: "Dopis", text: "Najdi je všechny. Pak se otevře branka do zahrady... a tam na tebe čekám. ♥" },
+    { name: "Nápověda", text: "Postav se čelem k věci nebo postavě a zmáčkni A." },
+  ],
+
+  // Vzpomínky se ukazují v pořadí, v jakém je najde (1. nalezené srdíčko = 1. vzpomínka).
+  memories: [
+    { title: "Vzpomínka 1/5", text: ["Pamatuješ si, jak jsme se poprvé potkali?", "Já si to pamatuju úplně přesně. Od té chvíle jsem na tebe nepřestal myslet."] },
+    { title: "Vzpomínka 2/5", text: ["Naše první rande.", "Byl jsem tak nervózní... a ty jsi byla tak krásná, že jsem zapomněl všechno, co jsem chtěl říct."] },
+    { title: "Vzpomínka 3/5", text: ["Náš první společný výlet.", "Nezáleží, kam jedeme. Hlavně když jedu s tebou."] },
+    { title: "Vzpomínka 4/5", text: ["Ty chvíle, kdy se smějeme, až nemůžeme dýchat.", "Tvůj smích je můj nejoblíbenější zvuk na světě."] },
+    { title: "Vzpomínka 5/5", text: ["A pak všechny ty obyčejné dny.", "Snídaně, procházky, večery na gauči... S tebou je i obyčejný den ten nejlepší."] },
+  ],
+
+  allFound: [
+    "Všech pět srdíček se rozzářilo najednou...",
+    "Odněkud z jihovýchodu se ozvalo tiché cvaknutí zámku. Branka do zahrady je otevřená!",
+  ],
+
+  finale: [
+    "Našla jsi mě! A všech pět srdíček.",
+    "Každé z nich je kousek našeho společného příběhu.",
+    "A já se strašně těším na všechny další kapitoly, které spolu napíšeme.",
+  ],
+  question: "{ona}, půjdeš se mnou do dalšího roku?",
+  answers: ["Ano ♥", "Jasně, že jo!"],
+  answerReply: "To je ten nejlepší dárek, jaký jsem mohl dostat. Miluju tě. ♥",
+
+  endTitle: "Šťastné výročí ♥",
+  endText: "Děkuju za každý den s tebou.\nTvůj {ja}",
+};
+// =====================================================================
+
+const W = 240, H = 160, T = 16;
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+const $ = id => document.getElementById(id);
+const fmt = s => s.replace(/\{ona\}/g, CONFIG.ona).replace(/\{ja\}/g, CONFIG.ja);
+
+// ---------------------------------------------------------------- map
+// . tráva  , květiny  = cesta  T strom  C sakura  ~ voda
+// h živý plot  G branka  B lavička  S cedule
+const MAP = [
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+  "T,....T.........,.....T.....,T",
+  "T..=================.........T",
+  "T..=...,..T...~~~~..=....T...T",
+  "T..=.....TT..~~~~~~.=........T",
+  "T,.=.........~~~~~~.=...,....T",
+  "T..=..S.......~~~~..=........T",
+  "T..=................=....T...T",
+  "T..==================........T",
+  "T....,..T.......=......,.....T",
+  "T........T......=............T",
+  "T..,............=.....hhhhhhhT",
+  "T.....,.........=.....h..C..CT",
+  "TT..............=.....h.....,T",
+  "T..,....TT......======G..B...T",
+  "T.........,.....=.....h.....CT",
+  "T....T..........=.....h..,...T",
+  "T.,.............=.....h.C....T",
+  "T........,......=.....hhhhhhhT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+].map(r => r.padEnd(30, "T").slice(0, 30).split(""));
+const MW = MAP[0].length, MH = MAP.length;
+const tileAt = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? "T" : MAP[y][x];
+
+// ------------------------------------------------------------- helpers
+function hash(x, y, i) {
+  let h = Math.imul(x + 11, 374761393) ^ Math.imul(y + 7, 668265263) ^ Math.imul(i + 1, 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function px(c, col, x, y, w = 1, h = 1) { c.fillStyle = col; c.fillRect(x, y, w, h); }
+function paint(rows, pal) {
+  const c = document.createElement("canvas");
+  c.width = rows[0].length; c.height = rows.length;
+  const g = c.getContext("2d");
+  rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) px(g, pal[ch], x, y); }));
+  return c;
+}
+function flip(src) {
+  const c = document.createElement("canvas");
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext("2d");
+  g.translate(src.width, 0); g.scale(-1, 1); g.drawImage(src, 0, 0);
+  return c;
+}
+
+// ------------------------------------------------------------- tiles
+const COL = {
+  grass: "#7ccf5f", grassD: "#5fae48", grassL: "#a2e07e",
+  path: "#e6c98f", pathD: "#c9a86a", pathL: "#f3e0b5",
+  water: "#4f9be0", waterL: "#8cc8f5", foam: "#c8ecff",
+  trunk: "#7a4b2a", trunkD: "#4e2f1a",
+  leaf: "#3f9a4a", leafD: "#2d7438", leafO: "#1f4f2a", leafL: "#7fcc62",
+  sak: "#f7a8c4", sakD: "#e27ea6", sakO: "#a8506f", sakL: "#ffdce9",
+  wood: "#b07a45", woodD: "#6b4423", woodL: "#d29d63",
+};
+
+function grass(c, ox, oy, x, y) {
+  px(c, COL.grass, ox, oy, 16, 16);
+  for (let i = 0; i < 6; i++) {
+    const gx = Math.floor(hash(x, y, i) * 15), gy = Math.floor(hash(x, y, i + 20) * 14);
+    if (hash(x, y, i + 40) < .6) { px(c, COL.grassD, ox + gx, oy + gy + 1); px(c, COL.grassD, ox + gx + 1, oy + gy); }
+    else px(c, COL.grassL, ox + gx, oy + gy);
+  }
+}
+function flowers(c, ox, oy, x, y) {
+  grass(c, ox, oy, x, y);
+  const cols = ["#ff8fb1", "#ffffff", "#ffd24d", "#c89cff"];
+  for (let i = 0; i < 3; i++) {
+    const fx = 2 + Math.floor(hash(x, y, i + 60) * 11), fy = 2 + Math.floor(hash(x, y, i + 70) * 11);
+    const col = cols[Math.floor(hash(x, y, i + 80) * cols.length)];
+    px(c, col, ox + fx - 1, oy + fy); px(c, col, ox + fx + 1, oy + fy);
+    px(c, col, ox + fx, oy + fy - 1); px(c, col, ox + fx, oy + fy + 1);
+    px(c, "#ffef8a", ox + fx, oy + fy);
+  }
+}
+function path(c, ox, oy, x, y) {
+  px(c, COL.path, ox, oy, 16, 16);
+  for (let i = 0; i < 5; i++) {
+    const gx = Math.floor(hash(x, y, i + 90) * 15), gy = Math.floor(hash(x, y, i + 99) * 15);
+    px(c, i % 2 ? COL.pathD : COL.pathL, ox + gx, oy + gy, 2, 1);
+  }
+  // měkký okraj k trávě
+  const walk = ch => ch === "=" || ch === "G";
+  if (!walk(tileAt(x, y - 1))) px(c, COL.pathD, ox, oy, 16, 1);
+  if (!walk(tileAt(x, y + 1))) px(c, COL.pathD, ox, oy + 15, 16, 1);
+  if (!walk(tileAt(x - 1, y))) px(c, COL.pathD, ox, oy, 1, 16);
+  if (!walk(tileAt(x + 1, y))) px(c, COL.pathD, ox + 15, oy, 1, 16);
+}
+function tree(c, ox, oy, x, y, sakura) {
+  if (sakura) flowers(c, ox, oy, x, y); else grass(c, ox, oy, x, y);
+  // stín, kmen
+  c.fillStyle = "#0000002a"; c.fillRect(ox + 3, oy + 13, 10, 3);
+  px(c, COL.trunkD, ox + 6, oy + 10, 4, 5); px(c, COL.trunk, ox + 7, oy + 10, 2, 5);
+  const [o, f, d, l] = sakura ? [COL.sakO, COL.sak, COL.sakD, COL.sakL] : [COL.leafO, COL.leaf, COL.leafD, COL.leafL];
+  const ins = [5, 3, 2, 1, 1, 0, 0, 0, 0, 1, 2, 4];
+  for (let r = 0; r < 12; r++) px(c, o, ox + ins[r], oy + r, 16 - 2 * ins[r], 1);
+  for (let r = 1; r < 11; r++) px(c, r > 7 ? d : f, ox + ins[r] + 1, oy + r, 14 - 2 * ins[r], 1);
+  px(c, l, ox + 4, oy + 3, 2, 1); px(c, l, ox + 3, oy + 4, 2, 2); px(c, l, ox + 9, oy + 2, 2, 1);
+  px(c, d, ox + 7, oy + 5, 2, 1); px(c, d, ox + 11, oy + 6, 1, 2);
+  if (sakura) { px(c, "#fff", ox + 6, oy + 3); px(c, "#fff", ox + 11, oy + 4); px(c, "#fff", ox + 4, oy + 7); }
+}
+function hedge(c, ox, oy, x, y) {
+  grass(c, ox, oy, x, y);
+  px(c, COL.leafO, ox, oy + 1, 16, 15);
+  px(c, COL.leaf, ox, oy + 2, 16, 11);
+  px(c, COL.leafD, ox, oy + 11, 16, 3);
+  for (let i = 0; i < 6; i++) px(c, COL.leafL, ox + Math.floor(hash(x, y, i) * 14), oy + 3 + Math.floor(hash(x, y, i + 9) * 7), 2, 1);
+  if (hash(x, y, 33) < .7) { const fx = 3 + Math.floor(hash(x, y, 34) * 10); px(c, "#ff8fb1", ox + fx, oy + 5, 2, 2); px(c, "#ffef8a", ox + fx, oy + 5); }
+}
+function gate(c, ox, oy, x, y, open) {
+  path(c, ox, oy, x, y);
+  if (open) {
+    px(c, COL.woodD, ox, oy + 2, 2, 13); px(c, COL.woodD, ox + 14, oy + 2, 2, 13);
+    return;
+  }
+  for (const gx of [1, 5, 9, 13]) { px(c, COL.woodD, ox + gx, oy + 1, 3, 15); px(c, COL.wood, ox + gx + 1, oy + 2, 1, 13); }
+  px(c, COL.woodD, ox, oy + 4, 16, 3); px(c, COL.woodL, ox, oy + 5, 16, 1);
+  px(c, COL.woodD, ox, oy + 11, 16, 3); px(c, COL.woodL, ox, oy + 12, 16, 1);
+  px(c, "#ffd24d", ox + 7, oy + 7, 3, 3); px(c, "#3a2a44", ox + 8, oy + 8);
+}
+function bench(c, ox, oy, x, y) {
+  flowers(c, ox, oy, x, y);
+  c.fillStyle = "#0000002a"; c.fillRect(ox + 1, oy + 13, 14, 2);
+  px(c, COL.woodD, ox + 1, oy + 3, 14, 5); px(c, COL.wood, ox + 2, oy + 4, 12, 1); px(c, COL.wood, ox + 2, oy + 6, 12, 1);
+  px(c, COL.woodD, ox, oy + 8, 16, 3); px(c, COL.woodL, ox + 1, oy + 9, 14, 1);
+  px(c, COL.woodD, ox + 2, oy + 11, 2, 3); px(c, COL.woodD, ox + 12, oy + 11, 2, 3);
+}
+function sign(c, ox, oy, x, y) {
+  grass(c, ox, oy, x, y);
+  c.fillStyle = "#0000002a"; c.fillRect(ox + 4, oy + 13, 8, 2);
+  px(c, COL.woodD, ox + 7, oy + 9, 2, 6);
+  px(c, COL.woodD, ox + 1, oy + 2, 14, 8); px(c, COL.woodL, ox + 2, oy + 3, 12, 6);
+  px(c, COL.woodD, ox + 4, oy + 5, 8, 1); px(c, COL.woodD, ox + 4, oy + 7, 6, 1);
+}
+function waterBase(c, ox, oy, x, y) {
+  px(c, COL.water, ox, oy, 16, 16);
+  const w = ch => ch === "~";
+  if (!w(tileAt(x, y - 1))) { px(c, COL.grassD, ox, oy, 16, 1); px(c, COL.foam, ox, oy + 1, 16, 1); }
+  if (!w(tileAt(x, y + 1))) { px(c, COL.foam, ox, oy + 14, 16, 1); px(c, COL.grassD, ox, oy + 15, 16, 1); }
+  if (!w(tileAt(x - 1, y))) { px(c, COL.grassD, ox, oy, 1, 16); px(c, COL.foam, ox + 1, oy, 1, 16); }
+  if (!w(tileAt(x + 1, y))) { px(c, COL.foam, ox + 14, oy, 1, 16); px(c, COL.grassD, ox + 15, oy, 1, 16); }
+}
+
+let gateOpen = false;
+const mapCanvas = document.createElement("canvas");
+mapCanvas.width = MW * T; mapCanvas.height = MH * T;
+const mctx = mapCanvas.getContext("2d");
+function drawTile(x, y) {
+  const ox = x * T, oy = y * T, ch = MAP[y][x];
+  switch (ch) {
+    case ",": flowers(mctx, ox, oy, x, y); break;
+    case "=": path(mctx, ox, oy, x, y); break;
+    case "T": tree(mctx, ox, oy, x, y, false); break;
+    case "C": tree(mctx, ox, oy, x, y, true); break;
+    case "~": waterBase(mctx, ox, oy, x, y); break;
+    case "h": hedge(mctx, ox, oy, x, y); break;
+    case "G": gate(mctx, ox, oy, x, y, gateOpen); break;
+    case "B": bench(mctx, ox, oy, x, y); break;
+    case "S": sign(mctx, ox, oy, x, y); break;
+    default: grass(mctx, ox, oy, x, y);
+  }
+}
+function renderMap() { for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) drawTile(x, y); }
+renderMap();
+
+// ------------------------------------------------------------ sprites
+const HEAD = {
+  down: [
+    "......kkkk......",
+    "....kkhhhhkk....",
+    "...khhhhhhhhk...",
+    "..khhhhhhhhhhk..",
+    "..khhsssssshhk..",
+    "..khsesssseshk..",
+    "..khsrssssrshk..",
+    "....kssssssk....",
+  ],
+  up: [
+    "......kkkk......",
+    "....kkhhhhkk....",
+    "...khhhhhhhhk...",
+    "..khhhhhhhhhhk..",
+    "..khhhhhhhhhhk..",
+    "..khhhhhhhhhhk..",
+    "..khhhhhhhhhhk..",
+    "....khhhhhhk....",
+  ],
+  side: [
+    "......kkkk......",
+    "....kkhhhhkk....",
+    "...khhhhhhhhk...",
+    "..khhhhhhhhhhk..",
+    "..khhhhhsssssk..",
+    "..khhhhssssesk..",
+    "..khhhhsssrssk..",
+    "....khhssssk....",
+  ],
+};
+const BODY = {
+  front: [
+    "...kcccccccck...",
+    "..ksccccccccsk..",
+    "..ksccccccccsk..",
+    "...kcccccccck...",
+  ],
+  side: [
+    "....kcccccck....",
+    "....kccsccck....",
+    "....kccsccck....",
+    "....kcccccck....",
+  ],
+};
+const LEGS = {
+  front: [
+    ["...kppppppppk...", "...kppk..kppk...", "...kbbk..kbbk...", "...kkkk..kkkk..."],
+    ["...kppppppppk...", "...kppk..kppk...", "...kbbk..kkkk...", "...kkkk........."],
+    ["...kppppppppk...", "...kppk..kppk...", "...kkkk..kbbk...", ".........kkkk..."],
+  ],
+  side: [
+    ["....kppppppk....", ".....kppppk.....", ".....kbbbbk.....", ".....kkkkkk....."],
+    ["....kppppppk....", "....kppk.kppk...", "...kbbk...kbbk..", "...kkk.....kkk.."],
+    ["....kppppppk....", ".....kppppk.....", ".....kbbbbk.....", ".....kkkkkk....."],
+  ],
+};
+function buildChar(colors, longHair) {
+  const pal = { k: "#2b1d2e", s: "#f6c9a4", e: "#2b1d2e", r: "#f29ca3",
+    h: colors.hair, c: colors.shirt, p: colors.pants, b: "#5a3a2a", f: colors.bow || colors.hair };
+  const make = (head, body, legs, kind) => {
+    const rows = [...head, ...body, ...legs].map(r => r.split(""));
+    if (longHair) {
+      const cols = kind === "side" ? [[1, "k"], [2, "h"], [3, "h"]] : [[1, "k"], [2, "h"], [13, "h"], [14, "k"]];
+      for (let y = 3; y <= 10; y++) for (const [x, v] of cols) rows[y][x] = v;
+      for (const [x] of cols) if (rows[11][x] === ".") rows[11][x] = "k";
+      if (kind === "down") { rows[2][10] = "f"; rows[2][11] = "f"; rows[3][11] = "f"; }
+      if (kind === "up") { rows[2][4] = "f"; rows[2][5] = "f"; rows[3][4] = "f"; }
+      if (kind === "side") { rows[2][4] = "f"; rows[2][5] = "f"; rows[3][5] = "f"; }
+    }
+    return paint(rows.map(r => r.join("")), pal);
+  };
+  const out = { down: [], up: [], right: [], left: [] };
+  for (let f = 0; f < 3; f++) {
+    out.down.push(make(HEAD.down, BODY.front, LEGS.front[f], "down"));
+    out.up.push(make(HEAD.up, BODY.front, LEGS.front[f], "up"));
+    const r = make(HEAD.side, BODY.side, LEGS.side[f], "side");
+    out.right.push(r); out.left.push(flip(r));
+  }
+  return out;
+}
+const HER = buildChar(CONFIG.herColors, true);
+const HIM = buildChar(CONFIG.hisColors, false);
+
+const CAT = [
+  paint([
+    "................", "................", "................", "................",
+    "................", "...k.....k......", "...kk...kk......", "...kokkkkok.....",
+    "...koooooook....", "..koeoooeook....", "..kooonooook..k.", "...kooooook..kok",
+    "...kowwwwok..ko.", "..koowwwwook.ko.", "..kooooooooookk.", "...kkkkkkkkkk...",
+  ], { k: "#3a2a2a", o: "#f0a04b", w: "#fff3e0", e: "#2b1d2e", n: "#f27a8a" }),
+  paint([
+    "................", "................", "................", "................",
+    "................", "...k.....k......", "...kk...kk......", "...kokkkkok.....",
+    "...koooooook....", "..kkkoookkok....", "..kooonooook.....", "...kooooook..kk.",
+    "...kowwwwok.kok.", "..koowwwwook.ko.", "..kooooooooookk.", "...kkkkkkkkkk...",
+  ], { k: "#3a2a2a", o: "#f0a04b", w: "#fff3e0", e: "#2b1d2e", n: "#f27a8a" }),
+];
+const HEART = paint([
+  ".kk...kk.", "kwrk.krrk", "krrrkrrrk", "krrrrrrrk",
+  ".krrrrrk.", "..krrrk..", "...krk...", "....k....",
+], { k: "#7a1f3d", r: "#ff5c8a", w: "#ffd6e4" });
+const HUD_HEART = paint([".kk.kk.", "krrkrrk", "krrrrrk", ".krrrk.", "..krk..", "...k..."],
+  { k: "#3a2a44", r: "#ff5c8a" });
+const HUD_EMPTY = paint([".kk.kk.", "kddkddk", "kdddddk", ".kdddk.", "..kdk..", "...k..."],
+  { k: "#3a2a44", d: "#8a7593" });
+const SMALL_HEART = paint([".r.r.", "rrrrr", ".rrr.", "..r.."], { r: "#ff5c8a" });
+
+// ------------------------------------------------------------ audio
+let ac = null, musicGain = null, musicOn = true, musicTimer = null;
+function initAudio() {
+  if (ac) { if (ac.state === "suspended") ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    musicGain = ac.createGain(); musicGain.gain.value = musicOn ? 1 : 0; musicGain.connect(ac.destination);
+    startMusic();
+  } catch (e) { ac = null; }
+}
+function tone(freq, start, dur, type = "square", vol = .04, dest) {
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, start);
+  g.gain.exponentialRampToValueAtTime(.0001, start + dur);
+  o.connect(g).connect(dest || ac.destination);
+  o.start(start); o.stop(start + dur + .03);
+}
+const midi = n => 440 * Math.pow(2, (n - 69) / 12);
+function sfx(notes, step = .07, type = "square", vol = .05) {
+  if (!ac) return;
+  const t = ac.currentTime + .01;
+  notes.forEach((n, i) => tone(midi(n), t + i * step, step * 1.6, type, vol));
+}
+const SFX = {
+  blip: () => sfx([84], .03, "square", .02),
+  ok: () => sfx([79, 84], .05),
+  bump: () => sfx([40], .08, "square", .04),
+  heart: () => sfx([72, 76, 79, 84, 88], .07, "square", .05),
+  gate: () => sfx([60, 64, 67, 72, 67, 72, 76, 79], .09, "triangle", .08),
+  love: () => sfx([72, 76, 79, 84, 79, 84, 88, 91], .12, "triangle", .08),
+};
+// jednoduchá vlastní melodie, C dur
+const MEL = [[72, 1], [76, 1], [79, 2], [77, 1], [76, 1], [74, 2], [72, 1], [74, 1], [76, 1], [79, 1], [77, 4],
+             [76, 1], [77, 1], [79, 2], [81, 1], [79, 1], [77, 2], [76, 1], [74, 1], [72, 1], [74, 1], [72, 4]];
+const BASS = [48, 45, 41, 43, 48, 45, 41, 43];
+function startMusic() {
+  const beat = .3;
+  const loop = t0 => {
+    let t = t0;
+    for (const [n, d] of MEL) { tone(midi(n), t, d * beat * .9, "triangle", .035, musicGain); t += d * beat; }
+    BASS.forEach((n, i) => {
+      for (let b = 0; b < 4; b++) tone(midi(n + (b % 2 ? 7 : 0)), t0 + (i * 4 + b) * beat, beat * .8, "triangle", .03, musicGain);
+    });
+    musicTimer = setTimeout(() => loop(t0 + 32 * beat), (32 * beat - .5) * 1000 + (t0 - ac.currentTime) * 1000);
+  };
+  loop(ac.currentTime + .2);
+}
+function toggleMusic() {
+  musicOn = !musicOn;
+  if (musicGain) musicGain.gain.setTargetAtTime(musicOn ? 1 : 0, ac.currentTime, .05);
+}
+
+// ------------------------------------------------------------ input
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const KEYMAP = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left",
+  ArrowRight: "right", KeyD: "right", KeyZ: "a", Enter: "a", Space: "a", NumpadEnter: "a",
+  KeyX: "b", Escape: "b", Backspace: "b" };
+const held = [];
+const press = new Set();
+let touchDir = null;
+addEventListener("keydown", e => {
+  if (e.code === "KeyM") { toggleMusic(); return; }
+  const k = KEYMAP[e.code]; if (!k) return;
+  e.preventDefault(); initAudio();
+  if (e.repeat) return;
+  press.add(k);
+  if (DIRS[k] && !held.includes(k)) held.push(k);
+});
+addEventListener("keyup", e => {
+  const k = KEYMAP[e.code]; if (!k) return;
+  const i = held.indexOf(k); if (i >= 0) held.splice(i, 1);
+});
+addEventListener("blur", () => { held.length = 0; touchDir = null; });
+const heldDir = () => touchDir || held[held.length - 1] || null;
+
+// dotykové ovládání
+if (matchMedia("(pointer: coarse)").matches || "ontouchstart" in window) document.body.classList.add("touch");
+const dpad = $("dpad");
+let dpadId = null;
+function dpadSet(e) {
+  const r = dpad.getBoundingClientRect();
+  const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  let d = null;
+  if (Math.hypot(dx, dy) > 12) d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up");
+  if (d && d !== touchDir) press.add(d);
+  touchDir = d;
+}
+dpad.addEventListener("pointerdown", e => { e.preventDefault(); initAudio(); dpadId = e.pointerId; dpad.setPointerCapture(e.pointerId); dpadSet(e); });
+dpad.addEventListener("pointermove", e => { if (e.pointerId === dpadId) dpadSet(e); });
+const dpadEnd = e => { if (e.pointerId === dpadId) { dpadId = null; touchDir = null; } };
+dpad.addEventListener("pointerup", dpadEnd);
+dpad.addEventListener("pointercancel", dpadEnd);
+for (const [id, k] of [["btnA", "a"], ["btnB", "b"]])
+  $(id).addEventListener("pointerdown", e => { e.preventDefault(); initAudio(); press.add(k); });
+for (const id of ["title", "end"])
+  $(id).addEventListener("pointerdown", () => { initAudio(); press.add("a"); });
+
+// ------------------------------------------------------------ scaling
+function fit() {
+  const touch = document.body.classList.contains("touch");
+  const avW = innerWidth - 24, avH = innerHeight - (touch ? 230 : 80);
+  let s = Math.min(avW / 248, avH / 168);
+  s = s >= 2 ? Math.floor(s) : Math.max(1, Math.floor(s * 4) / 4);
+  document.documentElement.style.setProperty("--s", s);
+}
+addEventListener("resize", fit); fit();
+
+// ------------------------------------------------------------ world state
+const MEMORY_SPOTS = [[10, 10], [8, 1], [27, 3], [19, 17], [4, 16]];
+let state, P, entities, found, particles, frame, camX, camY, endT, bumpCd;
+
+function reset() {
+  state = "title";
+  P = { x: 5, y: 9, px: 5 * T, py: 9 * T, fx: 5, fy: 9, dir: "down", moving: false, prog: 0, turn: 0, step: 0, wasMoving: false };
+  found = 0; particles = []; frame = 0; endT = 0; bumpCd = 0;
+  gateOpen = false; renderMap();
+  entities = MEMORY_SPOTS.map(([x, y], i) => ({ kind: "memory", x, y, visible: true, phase: i * 1.3 }));
+  entities.push({ kind: "cat", x: 18, y: 6, visible: true });
+  entities.push({ kind: "him", x: 25, y: 13, dir: "down", visible: false });
+  $("titleText").textContent = CONFIG.title;
+  $("subText").textContent = CONFIG.subtitle;
+  $("title").hidden = false;
+  $("end").hidden = true; $("end").classList.remove("show");
+  updateCamera(true);
+}
+
+function walkable(x, y) {
+  const ch = tileAt(x, y);
+  if (!(ch === "." || ch === "," || ch === "=" || (ch === "G" && gateOpen))) return false;
+  return !entities.some(e => e.visible && e.x === x && e.y === y);
+}
+
+// ------------------------------------------------------------ dialogue
+const dlg = { active: false, pages: [], i: 0, shown: 0, done: false, cb: null, sel: 0 };
+function say(pages, cb) {
+  dlg.pages = pages.map(p => typeof p === "string" ? { text: p } : p);
+  dlg.i = 0; dlg.cb = cb || null; dlg.active = true;
+  $("dlg").hidden = false;
+  startPage();
+}
+function startPage() {
+  const p = dlg.pages[dlg.i];
+  dlg.text = fmt(p.text); dlg.shown = 0; dlg.done = false; dlg.sel = 0;
+  $("dlgName").textContent = p.name ? fmt(p.name) : "";
+  $("dlgName").hidden = !p.name;
+  $("dlgText").textContent = "";
+  $("dlgNext").hidden = true;
+  $("choice").hidden = true;
+}
+function renderChoice() {
+  const p = dlg.pages[dlg.i];
+  $("choice").innerHTML = "";
+  p.choices.forEach((c, i) => {
+    const d = document.createElement("div");
+    d.textContent = fmt(c);
+    if (i === dlg.sel) d.className = "sel";
+    $("choice").appendChild(d);
+  });
+  $("choice").hidden = false;
+}
+function updateDialog() {
+  const p = dlg.pages[dlg.i];
+  if (!dlg.done) {
+    if (press.has("a") || press.has("b")) dlg.shown = dlg.text.length;
+    else {
+      const before = Math.floor(dlg.shown);
+      dlg.shown += .75;
+      if (Math.floor(dlg.shown) > before && before % 2 === 0 && /\S/.test(dlg.text[before] || "")) SFX.blip();
+    }
+    $("dlgText").textContent = dlg.text.slice(0, Math.floor(dlg.shown));
+    if (dlg.shown >= dlg.text.length) {
+      dlg.done = true;
+      if (p.choices) renderChoice(); else $("dlgNext").hidden = false;
+    }
+    return;
+  }
+  if (p.choices) {
+    if (press.has("up") || press.has("down")) {
+      dlg.sel = (dlg.sel + (press.has("down") ? 1 : -1) + p.choices.length) % p.choices.length;
+      SFX.blip(); renderChoice();
+    }
+    if (press.has("a")) { SFX.ok(); const cb = p.onChoose; closeDialog(); if (cb) cb(dlg.sel); }
+    return;
+  }
+  if (press.has("a") || press.has("b")) {
+    SFX.ok();
+    if (dlg.i < dlg.pages.length - 1) { dlg.i++; startPage(); }
+    else { const cb = dlg.cb; closeDialog(); if (cb) cb(); }
+  }
+}
+function closeDialog() {
+  dlg.active = false;
+  $("dlg").hidden = true; $("choice").hidden = true;
+}
+
+// ------------------------------------------------------------ interactions
+const TILE_TALK = {
+  S: ["„Park vzpomínek“", "Najdi 5 zářících srdíček. Každé schovává jednu vzpomínku."],
+  "~": ["Hladina se klidně třpytí. Na chvíli se v ní uvidíš usmívat."],
+  T: ["Starý strom. Někdo do jeho kůry kdysi vyřezal malé srdíčko."],
+  C: ["Sakura v plném květu. Všude kolem padají růžové lístky."],
+  h: ["Živý plot plný drobných kvítků. Tudy se neprojde."],
+  B: ["Lavička pro dva. Vypadá jako ideální místo na dlouhé povídání."],
+};
+function interact() {
+  const [dx, dy] = DIRS[P.dir];
+  const tx = P.x + dx, ty = P.y + dy;
+  const e = entities.find(en => en.visible && en.x === tx && en.y === ty);
+  if (e) {
+    if (e.kind === "memory") return pickMemory(e);
+    if (e.kind === "cat") return say([{ name: "Kočička", text: "Mňau!" }, "(Kočička se ti otře o nohy. Zdá se, že tě má ráda.)"]);
+    if (e.kind === "him") return finale(e);
+  }
+  const ch = tileAt(tx, ty);
+  if (ch === "G" && !gateOpen)
+    return say(["Branka do zahrady je zamčená.", `Na zámku je pět důlků ve tvaru srdíček. Zaplněné: ${found}/5.`]);
+  if (TILE_TALK[ch]) say(TILE_TALK[ch]);
+}
+function burst(x, y, n, kind) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, sp = .4 + Math.random() * 1.2;
+    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - .8, life: 50 + Math.random() * 30, kind });
+  }
+}
+function pickMemory(e) {
+  e.visible = false;
+  SFX.heart();
+  burst(e.x * T + 8, e.y * T + 6, 14, "heart");
+  const m = CONFIG.memories[found] || { title: "Vzpomínka", text: ["..."] };
+  found++;
+  const pages = [{ name: "♥ " + m.title, text: m.text[0] }, ...m.text.slice(1).map(t => ({ name: "♥ " + m.title, text: t }))];
+  say(pages, () => {
+    if (found === MEMORY_SPOTS.length) say(CONFIG.allFound, openGate);
+  });
+}
+function openGate() {
+  gateOpen = true;
+  const gy = MAP.findIndex(r => r.includes("G")), gx = MAP[gy].indexOf("G");
+  drawTile(gx, gy);
+  const him = entities.find(e => e.kind === "him");
+  him.visible = true;
+  burst(gx * T + 8, gy * T + 8, 20, "spark");
+  burst(him.x * T + 8, him.y * T + 8, 16, "heart");
+  SFX.gate();
+}
+const OPP = { up: "down", down: "up", left: "right", right: "left" };
+function finale(him) {
+  him.dir = OPP[P.dir];
+  const pages = CONFIG.finale.map(t => ({ name: CONFIG.ja, text: t }));
+  pages.push({ name: CONFIG.ja, text: CONFIG.question, choices: CONFIG.answers, onChoose: () => {
+    SFX.love();
+    say([{ name: CONFIG.ja, text: CONFIG.answerReply }], () => { state = "ending"; endT = 0; });
+  } });
+  say(pages);
+}
+
+// ------------------------------------------------------------ update
+function updatePlayer() {
+  if (P.moving) {
+    P.prog += 2;
+    const k = Math.min(P.prog / 16, 1);
+    P.px = (P.fx + (P.x - P.fx) * k) * T;
+    P.py = (P.fy + (P.y - P.fy) * k) * T;
+    if (P.prog < 16) return;
+    P.moving = false;
+  }
+  if (press.has("a")) { P.wasMoving = false; return interact(); }
+  // i velmi krátké ťuknutí šipkou se počítá (aspoň otočí postavu)
+  const d = heldDir() || ["up", "down", "left", "right"].find(k => press.has(k));
+  if (!d) { P.turn = 0; P.wasMoving = false; return; }
+  if (d !== P.dir && !P.wasMoving) { P.dir = d; P.turn = 5; return; }
+  if (P.turn > 0) { P.turn--; return; }
+  P.dir = d;
+  const [dx, dy] = DIRS[d];
+  if (walkable(P.x + dx, P.y + dy)) {
+    P.fx = P.x; P.fy = P.y; P.x += dx; P.y += dy;
+    P.moving = true; P.prog = 0; P.step++; P.wasMoving = true;
+  } else {
+    P.wasMoving = false;
+    if (bumpCd <= 0) { SFX.bump(); bumpCd = 18; }
+  }
+}
+function updateCamera(snap) {
+  const tx = Math.max(0, Math.min(MW * T - W, P.px + 8 - W / 2));
+  const ty = Math.max(0, Math.min(MH * T - H, P.py + 8 - H / 2));
+  camX = tx; camY = ty;
+}
+function update() {
+  frame++;
+  if (bumpCd > 0) bumpCd--;
+  if (state === "title") {
+    if (press.has("a")) {
+      $("title").hidden = true; state = "play"; SFX.ok();
+      say(CONFIG.intro);
+    }
+  } else if (state === "play") {
+    if (dlg.active) updateDialog(); else updatePlayer();
+  } else if (state === "ending") {
+    endT++;
+    if (endT % 6 === 0) particles.push({ x: camX + Math.random() * W, y: camY + H + 4, vx: (Math.random() - .5) * .3, vy: -.5 - Math.random() * .6, life: 400, kind: "heart" });
+    if (endT === 90) { $("end").hidden = false; requestAnimationFrame(() => $("end").classList.add("show")); }
+    if (endT > 240 && press.has("a")) reset();
+  }
+  updateCamera();
+  for (const p of particles) { p.x += p.vx; p.y += p.vy; if (p.kind !== "heart" || state !== "ending") p.vy += .02; p.life--; }
+  particles = particles.filter(p => p.life > 0);
+  press.clear();
+}
+
+// ------------------------------------------------------------ draw
+function drawShadow(x, y) {
+  ctx.fillStyle = "#00000033";
+  ctx.beginPath(); ctx.ellipse(x + 8, y + 15, 6, 2, 0, 0, Math.PI * 2); ctx.fill();
+}
+function draw() {
+  const cx = Math.round(camX), cy = Math.round(camY);
+  ctx.drawImage(mapCanvas, cx, cy, W, H, 0, 0, W, H);
+
+  // animovaná voda
+  const x0 = Math.floor(cx / T), y0 = Math.floor(cy / T);
+  for (let y = y0; y <= y0 + 11; y++) for (let x = x0; x <= x0 + 16; x++) {
+    if (tileAt(x, y) !== "~") continue;
+    for (let i = 0; i < 2; i++) {
+      const wx = Math.floor((hash(x, y, i + 200) * 16 + frame / 14 + i * 5) % 12) + 2;
+      const wy = 4 + i * 6 + Math.floor(hash(x, y, i + 210) * 3);
+      px(ctx, COL.waterL, x * T + wx - cx, y * T + wy - cy, 3, 1);
+    }
+  }
+
+  // postavy a předměty seřazené podle y
+  const list = entities.filter(e => e.visible).map(e => ({ y: e.y * T, e }));
+  list.push({ y: P.py, player: true });
+  list.sort((a, b) => a.y - b.y);
+  for (const it of list) {
+    if (it.player) {
+      const f = P.moving ? (P.prog <= 8 ? (P.step % 2 ? 1 : 2) : 0) : 0;
+      const x = Math.round(P.px) - cx, y = Math.round(P.py) - cy;
+      drawShadow(x, y);
+      ctx.drawImage(HER[P.dir][f], x, y - 2);
+      continue;
+    }
+    const e = it.e, x = e.x * T - cx, y = e.y * T - cy;
+    if (e.kind === "memory") {
+      const b = Math.round(Math.sin(frame / 15 + e.phase) * 2);
+      ctx.fillStyle = "#00000026"; ctx.beginPath(); ctx.ellipse(x + 8, y + 13, 4 - b / 2, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffd6e455"; ctx.beginPath(); ctx.arc(x + 8, y + 6 + b, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage(HEART, x + 4, y + 2 + b);
+      if ((frame + e.phase * 20) % 50 < 12) {
+        const sx = x + 2 + Math.floor(hash(e.x, Math.floor(frame / 50), 1) * 12), sy = y + Math.floor(hash(e.y, Math.floor(frame / 50), 2) * 8);
+        px(ctx, "#fff", sx, sy - 1, 1, 3); px(ctx, "#fff", sx - 1, sy, 3, 1);
+      }
+    } else if (e.kind === "cat") {
+      drawShadow(x, y);
+      ctx.drawImage(CAT[Math.floor(frame / 40) % 4 === 3 ? 1 : 0], x, y - 1);
+    } else if (e.kind === "him") {
+      drawShadow(x, y);
+      ctx.drawImage(HIM[e.dir][0], x, y - 2);
+      if (state === "play" && !dlg.active && frame % 60 < 40) ctx.drawImage(SMALL_HEART, x + 6, y - 9);
+    }
+  }
+
+  if (state === "ending") {
+    const b = Math.round(Math.sin(frame / 12) * 1.5);
+    ctx.drawImage(HEART, Math.round(P.px) - cx + 4, Math.round(P.py) - cy - 14 + b);
+    ctx.globalAlpha = Math.min(endT / 120, .35);
+    ctx.fillStyle = "#3a2a44"; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+
+  for (const p of particles) {
+    const x = Math.round(p.x - cx), y = Math.round(p.y - cy);
+    if (p.kind === "heart") ctx.drawImage(SMALL_HEART, x - 2, y - 2);
+    else { px(ctx, "#fff7b0", x, y - 1, 1, 3); px(ctx, "#fff7b0", x - 1, y, 3, 1); }
+  }
+
+  if (state === "play") {
+    px(ctx, "#3a2a44", 3, 3, 49, 12); px(ctx, "#fff8f0", 4, 4, 47, 10);
+    for (let i = 0; i < MEMORY_SPOTS.length; i++) ctx.drawImage(i < found ? HUD_HEART : HUD_EMPTY, 6 + i * 9, 6);
+  }
+}
+
+// ------------------------------------------------------------ loop
+reset();
+$("endTitle").textContent = fmt(CONFIG.endTitle);
+$("endText").textContent = fmt(CONFIG.endText);
+let last = performance.now(), acc = 0;
+function loop(now) {
+  acc += Math.min(now - last, 100); last = now;
+  while (acc >= 1000 / 60) { update(); acc -= 1000 / 60; }
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
