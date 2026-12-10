@@ -94,7 +94,8 @@ body.touch #help { display: none; }
 const CONFIG = {
   title: "Naše dobrodružství",
   npc: "Zahradník",             // postava, která čeká v zahradě
-  herColors: { hair: "#7a4527", shirt: "#d0604a", pants: "#3f4f8c", bow: "#ffd24d" },
+  // její vzhled: dlouhé tmavě hnědé vlasy, černé tričko, rozepnutá kostkovaná košile, olivové kapsáče, černé tenisky
+  herColors: { hair: "#4b2f22", shirt: "#b8303a", pants: "#626b4c", shoes: "#1c1a20", sole: "#f2f0ea", top: "#1f1d24", plaid: true },
   hisColors: { hair: "#2e2724", shirt: "#4e8ad0", pants: "#3a3a48" },
   menu: ["Start", "Ovládání"],
   controls: [                  // [klávesy, co dělají] – zobrazí se ve vyskakovacím okně
@@ -383,83 +384,111 @@ function drawTile(x, y) {
 function renderMap() { for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) drawTile(x, y); }
 
 // ------------------------------------------------------------ postavy 16×32
-// o: { hair, shirt, pants, shoes, skin, long, bow }
+// o: { hair, shirt, pants, shoes, sole, skin, long, plaid, top }
 function charFrame(o, dir, f) {
   const c = newCanvas(16, 32), g = c.getContext("2d");
   const P = (col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-  const skin = o.skin || "#f2c7a0", skinD = shade(skin, -.14), hair = o.hair, hairD = shade(hair, -.3), hairL = shade(hair, .28);
-  const shirt = o.shirt, shirtD = shade(shirt, -.22), shirtL = shade(shirt, .2), pants = o.pants, pantsD = shade(pants, -.25), shoes = o.shoes || "#4a2e22";
+  const skin = o.skin || "#f2c7a0", skinD = shade(skin, -.14), skinDD = shade(skin, -.28);
+  const hair = o.hair, hairD = shade(hair, -.32), hairL = shade(hair, .3);
+  const shirt = o.shirt, shirtD = shade(shirt, -.22), shirtL = shade(shirt, .2);
+  const pants = o.pants, pantsD = shade(pants, -.25), pantsL = shade(pants, .15);
+  const shoes = o.shoes || "#4a2e22", sole = o.sole || shade(shoes, -.3);
+  const eye = "#2b1d2e";
   const step = f === 1 ? -1 : f === 3 ? 1 : 0, bob = step ? 1 : 0;
   const side = dir === "right";
+  const hy = 2 + bob, ty = 16 + bob;
+  const plaid = (x, y) => (x % 3 === 1 && y % 3 === 1) ? "#2b2f5c" : (x % 3 === 1 || y % 3 === 1) ? "#7e1b28" : shirt;
+  const cloth = (x0, y0, w, h, dark) => {
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++)
+      P(o.plaid ? (dark ? shade(plaid(x, y), -.2) : plaid(x, y)) : (dark ? shirtD : shirt), x, y);
+  };
+  const shoe = (x, y, w) => { P(shoes, x, y, w, 1); P(sole, x, y + 1, w, 1); P(shade(shoes, .35), x + 1, y, 1, 1); };
 
-  // vlasy vzadu (dlouhé)
-  if (o.long && dir !== "up") {
-    if (side) { P(hairD, 3, 9 + bob, 6, 12); P(hair, 4, 9 + bob, 4, 11); }
-    else { P(hairD, 2, 8 + bob, 12, 13); P(hair, 3, 8 + bob, 10, 12); }
-  }
-  // nohy
+  // --- dlouhé vlasy vzadu (za tělem)
+  if (o.long && dir === "down") { P(hairD, 2, hy + 8, 12, 12); P(hair, 3, hy + 8, 10, 11); }
+  if (o.long && side) { P(hairD, 2, hy + 8, 6, 14); P(hair, 3, hy + 8, 4, 13); P(hairL, 4, hy + 10, 1, 7); }
+
+  // --- nohy a boty
   if (side) {
     if (step) {
       const fx = 8 + step, bx = 6 - step;
-      P(pantsD, bx, 24, 3, 5); P(shoes, bx, 29, 3, 2);
-      P(pants, fx, 24, 3, 5); P(shade(pants, .12), fx, 24, 1, 5); P(shoes, fx, 29, 4, 2);
-    } else { P(pants, 6, 24, 4, 5); P(pantsD, 9, 24, 1, 5); P(shoes, 6, 29, 5, 2); }
+      P(pantsD, bx, 24, 2, 5); shoe(bx, 29, 3);
+      P(pants, fx, 24, 2, 5); P(pantsL, fx, 24, 1, 5); shoe(fx, 29, 3);
+    } else { P(pants, 6, 24, 3, 5); P(pantsD, 8, 24, 1, 5); shoe(6, 29, 4); }
+    if (o.plaid) P(pantsD, 7, 26, 1, 2);
   } else {
     const ly = step === -1 ? -1 : 0, ry = step === 1 ? -1 : 0;
-    P(pants, 4, 24 + ly, 3, 5); P(pantsD, 6, 24 + ly, 1, 5); P(shoes, 4, 29 + ly, 3, 2);
-    P(pants, 9, 24 + ry, 3, 5); P(pantsD, 11, 24 + ry, 1, 5); P(shoes, 9, 29 + ry, 3, 2);
+    P(pants, 5, 24 + ly, 2, 5); P(pantsD, 6, 24 + ly, 1, 5); shoe(4, 29 + ly, 3);
+    P(pants, 9, 24 + ry, 2, 5); P(pantsD, 10, 24 + ry, 1, 5); shoe(9, 29 + ry, 3);
+    if (o.plaid) { P(pantsD, 5, 26 + ly, 1, 2); P(pantsD, 10, 26 + ry, 1, 2); }
   }
-  // trup
-  const ty = 16 + bob;
+
+  // --- trup
   if (side) {
-    P(shirt, 5, ty, 6, 8); P(shirtD, 9, ty, 2, 8); P(shirtL, 5, ty, 1, 7);
+    cloth(5, ty, 6, 7); P(shirtL, 5, ty, 1, 6);
+    if (o.plaid) { P(o.top, 10, ty, 1, 7); P(shade(o.top, .2), 9, ty, 1, 1); }
     P(pants, 5, ty + 7, 6, 2); P(pantsD, 5, ty + 7, 6, 1);
   } else {
-    P(shirt, 3, ty, 10, 8); P(shirtD, 11, ty, 2, 8); P(shirtL, 3, ty, 1, 7);
-    if (dir === "down") { P(shirtL, 6, ty, 4, 1); P(shirtD, 7, ty + 1, 2, 1); }
-    P(pants, 3, ty + 7, 10, 2); P(pantsD, 3, ty + 7, 10, 1);
+    cloth(4, ty, 8, 7); cloth(10, ty, 2, 7, true);
+    if (o.plaid && dir === "down") { P(o.top, 6, ty, 4, 7); P(shade(o.top, .2), 6, ty, 1, 7); P(shade(shirt, -.4), 5, ty + 1, 1, 6); P(shade(shirt, -.4), 10, ty + 1, 1, 6); }
+    else if (dir === "down") { P(shirtL, 6, ty, 4, 1); P(shirtD, 7, ty + 1, 2, 1); }
+    if (dir === "up") P(shirtD, 4, ty + 6, 8, 1);
+    P(pants, 4, ty + 7, 8, 2); P(pantsD, 4, ty + 7, 8, 1);
+    if (o.plaid && dir === "down") { P("#e0d8bc", 7, ty + 7); P("#e0d8bc", 8, ty + 7, 1, 3); }
   }
-  // ruce
+
+  // --- ruce
   if (side) {
     const ax = 7 + step * 2;
-    P(shirtD, ax, ty + 1, 2, 5); P(shirt, ax, ty + 1, 1, 4); P(skin, ax, ty + 6, 2, 2);
+    cloth(ax, ty + 1, 2, 5); P(skin, ax, ty + 6, 2, 1); P(skinD, ax + 1, ty + 6);
   } else {
     const la = step === -1 ? 1 : step === 1 ? -1 : 0;
-    P(shirtD, 1, ty + 1 + la, 2, 5); P(shirt, 1, ty + 1 + la, 1, 4); P(skin, 1, ty + 6 + la, 2, 2);
-    P(shirtD, 13, ty + 1 - la, 2, 5); P(skin, 13, ty + 6 - la, 2, 2);
+    cloth(2, ty + 1 + la, 2, 5); P(skin, 2, ty + 6 + la, 2, 1);
+    cloth(12, ty + 1 - la, 2, 5, true); P(skinD, 12, ty + 6 - la, 2, 1);
   }
-  // krk a hlava
-  const hy = 2 + bob;
-  P(skinD, side ? 7 : 7, hy + 13, 2, 2);
-  const rows = [[4, 8], [3, 10], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [3, 10], [4, 8]];
-  rows.forEach(([x, w], i) => P(skin, (side ? x + 1 : x), hy + i, side ? w - 1 : w, 1));
+
+  // --- krk a hlava
+  P(skinD, 7, hy + 12, 2, 3);
+  const rowsF = [[4, 8], [3, 10], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [2, 12], [3, 10], [4, 8]];
+  const rowsS = [[5, 7], [4, 9], [3, 11], [3, 11], [3, 11], [3, 11], [3, 11], [3, 11], [3, 11], [3, 11], [3, 11], [4, 9], [5, 7]];
+  (side ? rowsS : rowsF).forEach(([x, w], i) => P(skin, x, hy + i, w, 1));
+
   if (dir === "down") {
-    P(skinD, 12, hy + 4, 2, 8); P(skinD, 3, hy + 11, 10, 1);
-    P(hair, 2, hy, 12, 6); P(hair, 4, hy - 1, 8, 1);
-    P(hair, 2, hy + 6, 2, o.long ? 6 : 4); P(hair, 12, hy + 6, 2, o.long ? 6 : 4);
-    for (const bx of [4, 5, 9, 10, 11]) P(hair, bx, hy + 6);
-    P(hairD, 2, hy + 5, 12, 1); for (const bx of [4, 5, 9, 10, 11]) P(hairD, bx, hy + 6);
-    P(hairD, 12, hy + 1, 2, o.long ? 11 : 9); P(hairL, 5, hy + 1, 4, 1); P(hairL, 4, hy + 2, 2, 1);
-    P(skinD, 6, hy + 6, 3, 1);
-    P("#2b1d2e", 4, hy + 8, 2, 2); P("#2b1d2e", 10, hy + 8, 2, 2);
-    P("#ffffff", 4, hy + 8); P("#ffffff", 10, hy + 8);
-    P("#f29c9c", 3, hy + 10); P("#f29c9c", 12, hy + 10);
-    P(shade(skin, -.3), 7, hy + 11, 2, 1);
-    if (o.bow) { P(o.bow, 10, hy - 1, 3, 2); P(shade(o.bow, -.3), 11, hy, 1, 1); }
+    P(skinD, 11, hy + 5, 2, 6); P(skinD, 4, hy + 11, 8, 1);
+    P(hair, 2, hy, 12, 5); P(hair, 4, hy - 1, 8, 1); P(hair, 3, hy - 1, 1, 1); P(hair, 12, hy - 1, 1, 1);
+    if (o.long) {
+      P(hair, 2, hy + 5, 3, 1); P(hair, 11, hy + 5, 3, 1); P(hair, 2, hy + 6, 2, 14); P(hair, 12, hy + 6, 2, 14);
+      P(hair, 1, hy + 8, 1, 11); P(hair, 14, hy + 8, 1, 11);
+      P(hairD, 3, hy + 6, 1, 13); P(hairD, 12, hy + 6, 1, 13); P(hairD, 1, hy + 18, 2, 2); P(hairD, 13, hy + 18, 2, 2);
+      P(hairL, 2, hy + 9, 1, 6); P(hairL, 13, hy + 10, 1, 5);
+      P(hairD, 7, hy - 1, 2, 3); P(hairL, 5, hy, 2, 1); P(hairL, 9, hy, 2, 1); P(hairL, 4, hy + 1, 1, 2); P(hairL, 11, hy + 1, 1, 2);
+      P(hairD, 5, hy + 4, 2, 1); P(hairD, 9, hy + 4, 2, 1);
+    } else {
+      P(hair, 2, hy + 5, 2, 4); P(hair, 12, hy + 5, 2, 4);
+      for (const bx of [4, 5, 6, 9, 10]) P(hair, bx, hy + 5);
+      P(hair, 5, hy + 6); P(hair, 10, hy + 6);
+      P(hairD, 2, hy + 4, 12, 1); P(hairD, 12, hy + 1, 2, 8); P(hairL, 5, hy, 4, 1); P(hairL, 4, hy + 1, 2, 1);
+    }
+    P(eye, 5, hy + 7, 2, 2); P(eye, 9, hy + 7, 2, 2); P("#ffffff", 5, hy + 7); P("#ffffff", 9, hy + 7);
+    P(skinDD, 5, hy + 6, 2, 1); P(skinDD, 9, hy + 6, 2, 1);
+    P("#f0a0a0", 4, hy + 9); P("#f0a0a0", 11, hy + 9);
+    P(skinD, 7, hy + 9); P("#c46a6a", 7, hy + 10, 2, 1);
   } else if (dir === "up") {
-    P(hair, 2, hy, 12, 13); P(hair, 4, hy - 1, 8, 1);
-    P(hairD, 11, hy + 1, 3, 12); P(hairD, 2, hy + 11, 12, 2); P(hairL, 4, hy + 1, 5, 1); P(hairL, 4, hy + 2, 2, 2);
-    P(hairD, 6, hy + 4, 1, 3); P(hairD, 7, hy + 7, 1, 3); P(hairD, 9, hy + 5, 1, 4); P(hairL, 8, hy + 4, 1, 2);
-    if (o.long) { P(hair, 3, hy + 13, 10, 8); P(hairD, 3, hy + 19, 10, 2); P(hairD, 11, hy + 13, 2, 8); P(hairD, 7, hy + 14, 1, 6); }
-    if (o.bow) { P(o.bow, 4, hy - 1, 3, 2); P(shade(o.bow, -.3), 5, hy, 1, 1); }
+    P(hair, 2, hy, 12, 12); P(hair, 4, hy - 1, 8, 1); P(hair, 3, hy + 12, 10, 1);
+    P(hairD, 11, hy + 1, 3, 11); P(hairD, 3, hy + 11, 10, 2);
+    P(hairL, 4, hy, 4, 1); P(hairL, 3, hy + 1, 2, 2); P(hairL, 8, hy + 1, 2, 1);
+    P(hairD, 6, hy + 4, 1, 3); P(hairD, 9, hy + 5, 1, 4); P(hairL, 7, hy + 3, 1, 2);
+    if (o.long) {
+      P(hair, 2, hy + 13, 12, 8); P(hair, 3, hy + 21, 10, 1);
+      P(hairD, 11, hy + 13, 3, 8); P(hairD, 2, hy + 19, 12, 2); P(hairD, 7, hy + 14, 1, 5); P(hairL, 4, hy + 14, 1, 5); P(hairL, 9, hy + 15, 1, 3);
+    }
   } else {
-    P(hair, 3, hy, 11, 6); P(hair, 5, hy - 1, 7, 1); P(hair, 3, hy + 6, 6, o.long ? 7 : 6);
-    P(hair, 11, hy + 6, 2, 1); P(hairD, 3, hy + 5, 6, o.long ? 8 : 7); P(hairD, 3, hy + 1, 2, 10);
-    P(hairL, 7, hy + 1, 4, 1); P(hairL, 9, hy + 2, 2, 1);
-    P(skinD, 8, hy + 7, 1, 5);
-    P("#2b1d2e", 11, hy + 8, 1, 2); P("#ffffff", 11, hy + 8);
-    P(skin, 14, hy + 8, 1, 2); P("#f29c9c", 10, hy + 10); P(shade(skin, -.3), 12, hy + 11, 2, 1);
-    if (o.bow) { P(o.bow, 4, hy - 1, 3, 2); P(shade(o.bow, -.3), 5, hy, 1, 1); }
+    P(hair, 3, hy, 11, 5); P(hair, 5, hy - 1, 7, 1); P(hair, 11, hy + 5, 3, 1);
+    P(hair, 3, hy + 5, 5, o.long ? 8 : 6); P(hairD, 3, hy + 1, 2, o.long ? 12 : 10); P(hairD, 3, hy + 4, 8, 1);
+    P(hairL, 7, hy, 4, 1); P(hairL, 9, hy + 1, 2, 1);
+    if (!o.long) P(skinD, 7, hy + 7, 1, 2);
+    P(eye, 11, hy + 7, 1, 2); P("#ffffff", 11, hy + 7); P(skinDD, 11, hy + 6);
+    P(skin, 14, hy + 8, 1, 1); P("#f0a0a0", 10, hy + 9); P("#c46a6a", 12, hy + 10, 1, 1);
   }
   return outlineCanvas(c, "#2a1a1e");
 }
