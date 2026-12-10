@@ -654,26 +654,51 @@ function buildCity() {
   panel(208, 30, 50);
   tree(205, GROUND, 4);
 
-  // --- nábřežní zeď
-  R("#5f5468", 0, GROUND, W, WATER_Y - GROUND); R("#8a7d8c", 0, GROUND, W, 1);
-  for (let y = GROUND + 2; y < WATER_Y; y += 3) for (let x = (y % 6) * 2; x < W; x += 9) R("#4f4558", x, y, 1, 3);
-  R("#4f4558", 0, GROUND + 2, W, 1);
-  for (let x = 6; x < W; x += 22) { R("#2a2238", x, GROUND - 7, 1, 7); R("#2a2238", x - 1, GROUND - 8, 3, 1); }
+  // --- vzdálený břeh: tráva, hliněná cesta, lavičky
+  R("#2f4a3a", 0, GROUND, W, WATER_Y - GROUND);
+  for (let x = 0; x < W; x++) {
+    if (hash(x, 1, 31) < .5) R("#3f6046", x, GROUND, 1, 1);
+    if (hash(x, 2, 31) < .25) R("#24382e", x, WATER_Y - 2, 1, 2);
+    if (hash(x, 3, 31) < .12) R("#3f6046", x, WATER_Y - 4, 1, 3);
+  }
+  R("#7a5f4e", 0, GROUND + 2, W, 2); R("#94775f", 0, GROUND + 2, W, 1);
+  for (let x = 0; x < W; x += 5) if (hash(x, 4, 31) < .5) R("#5e4838", x, GROUND + 3, 1, 1);
+  for (let x = 30; x < W; x += 44) { R("#3a2a22", x, GROUND - 2, 6, 1); R("#3a2a22", x, GROUND - 4, 6, 1); R("#3a2a22", x, GROUND - 1, 1, 2); R("#3a2a22", x + 5, GROUND - 1, 1, 2); }
+  for (let x = 6; x < W; x += 22) { R("#2a2238", x, GROUND - 7, 1, 9); R("#2a2238", x - 1, GROUND - 8, 3, 1); }
   return c;
 }
 
 function buildBank() {
   const c = newCanvas(), g = c.getContext("2d");
   const R = (col, x, y, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-  R("#3a3248", 0, BANK_Y, W, H - BANK_Y);
-  R("#7a6d7e", 0, BANK_Y, W, 2); R("#5a4f62", 0, BANK_Y + 2, W, 1);
-  for (let y = BANK_Y + 4; y < H; y += 3) for (let x = (y % 2) * 3; x < W; x += 6) { R("#463d56", x, y, 5, 2); R("#524866", x, y, 4, 1); }
-  // zábradlí
-  R("#1d1626", 0, BANK_Y - 5, W, 1);
-  for (let x = 2; x < W; x += 8) R("#1d1626", x, BANK_Y - 5, 1, 6);
-  // lavička
-  R("#1d1626", 192, 147, 20, 2); R("#5a3a2a", 192, 146, 20, 1); R("#1d1626", 192, 150, 20, 2); R("#5a3a2a", 192, 149, 20, 1);
-  R("#1d1626", 194, 152, 2, 5); R("#1d1626", 208, 152, 2, 5);
+  // tráva od vody
+  R("#2f4a3a", 0, BANK_Y, W, H - BANK_Y);
+  for (let y = BANK_Y; y < H; y++) for (let x = 0; x < W; x++) {
+    const v = hash(x, y, 41);
+    if (v < .18) R("#3f6046", x, y); else if (v < .26) R("#24382e", x, y);
+  }
+  // okraj u vody s rákosím
+  for (let x = 0; x < W; x++) {
+    R("#24382e", x, BANK_Y, 1, 1);
+    if (hash(x, 5, 41) < .3) R("#3f6046", x, BANK_Y - 1 - Math.floor(hash(x, 6, 41) * 3), 1, 2);
+  }
+  for (let x = 4; x < W; x += 17) if (hash(x, 7, 41) < .6) { R("#4a6a3e", x, BANK_Y - 6, 1, 6); R("#6a4a2a", x, BANK_Y - 7, 1, 2); }
+  // hliněná cesta
+  const PY = 150;
+  R("#7a5f4e", 0, PY, W, 8); R("#94775f", 0, PY, W, 1); R("#5e4838", 0, PY + 7, W, 1);
+  for (let i = 0; i < 120; i++) {
+    const x = Math.floor(hash(i, 1, 43) * W), y = PY + 1 + Math.floor(hash(i, 2, 43) * 6);
+    R(hash(i, 3, 43) < .5 ? "#5e4838" : "#a58a70", x, y, hash(i, 4, 43) < .3 ? 2 : 1, 1);
+  }
+  for (let x = 0; x < W; x++) if (hash(x, 8, 41) < .35) R("#3f6046", x, PY - 1, 1, 1);
+  // lavičky podél cesty
+  const bench = bx => {
+    R("#00000044", bx, PY - 1, 20, 1);
+    R("#2a1c16", bx, PY - 10, 20, 4); R("#7a5236", bx + 1, PY - 9, 18, 1); R("#5e3e28", bx + 1, PY - 7, 18, 1);
+    R("#2a1c16", bx - 1, PY - 5, 22, 2); R("#8a603f", bx, PY - 5, 20, 1);
+    R("#2a1c16", bx + 1, PY - 3, 2, 3); R("#2a1c16", bx + 17, PY - 3, 2, 3);
+  };
+  bench(96); bench(192);
   // lampy
   for (const lx of [10, 228]) {
     R("#1d1626", lx, 116, 2, 42); R("#1d1626", lx - 1, 156, 4, 2);
@@ -769,7 +794,7 @@ function drawTitle() {
     ctx.globalAlpha = .18 + Math.sin(frame / 25) * .03; circle(ctx, "#ffe7a0", lx + 1, 113, 9); ctx.globalAlpha = 1;
   }
   ctx.fillStyle = "#00000055";
-  ctx.beginPath(); ctx.ellipse(48, 157, 15, 2, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(48, 156, 15, 2, 0, 0, Math.PI * 2); ctx.fill();
   ctx.drawImage(HER.up[0], 32, 142);
   ctx.drawImage(HIM.up[0], 48, 142);
 
