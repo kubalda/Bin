@@ -1,0 +1,837 @@
+#!/usr/bin/env python3
+"""
+trasa3d – 3D model venkovního vedení VN z 2D výkresu trasy (DWG/DXF).
+
+Z půdorysného výkresu (koordinační situace ČEZ Distribuce) přečte:
+  * podpěrné body – bloky na vrstvách „PB 22 kV“, „PB 35 kV“, „Stanice vn“,
+  * popisky – číslo (SJZ), „10,5 m/3 kN“, typ konzoly, vodič,
+  * projektové texty – „Nový PB č. 16 / 10,5 m/15 kN“, „Souřadnice nového PB č. N X= Y=“,
+    vybavení PB (Pařát III kotevní, rovinná odbočná, ONZ, úsekový odpínač, trafostanice),
+  * rozpětí – polylinie na vrstvách „Vedení … kV venkovní“ a čáry z PB do PB
+    (např. nově kreslená odbočka),
+a postaví 3D model POUZE vedení a jeho součástí: betonové sloupy JB, konzoly,
+izolátory/řetězce, vodiče s průvěsem, úsekové odpínače, omezovače a sloupové
+trafostanice BTS. Výstup jde do stejného prohlížeče jako dwg2web (glTF + HTML).
+
+Rozměry podle katalogových listů ČEZ Distribuce:
+  A0201.201A betonové sloupy (d1/d2, hloubka uložení), A202.023J konzoly rovinné,
+  A202.022I konzoly Pařát, B500.001F sloupová trafostanice BTS, A206.001N vodiče AlFe.
+Terén je rovný (výška 0,00), pokud výkres nemá výšky.
+
+Spuštění:  python trasa3d.py Test.dwg -o vystup/
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import shutil
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import dwg2web as w  # noqa: E402
+import numpy as np  # noqa: E402
+
+# --------------------------------------------------------------------------
+# katalogové hodnoty
+# --------------------------------------------------------------------------
+# betonový sloup JB: vrcholová síla -> (d1 vrchol, d2 pata, hloubka uložení) [m]  (A0201.201A)
+POLE_TABLE = {3: (0.180, 0.317, 1.8), 6: (0.222, 0.347, 2.0), 10: (0.222, 0.347, 2.0),
+              12: (0.222, 0.347, 2.0), 15: (0.222, 0.347, 2.0), 20: (0.222, 0.347, 2.0),
+              25: (0.244, 0.378, 2.0)}
+# vodiče AlFe: jmenovitý průřez Al -> (průřez celkem mm2, hmotnost kg/m, průměr m)  (A206.001N)
+CONDUCTORS = {25: (28.0, 0.098, 0.0068), 35: (40.1, 0.140, 0.0081), 42: (49.5, 0.172, 0.0090),
+              50: (56.3, 0.196, 0.0096), 66: (77.0, 0.267, 0.0113), 70: (81.3, 0.284, 0.0117),
+              95: (109.7, 0.380, 0.0136), 110: (131.0, 0.433, 0.0149)}
+SAG_STRESS = 25.0      # MPa – vodorovné napětí vodiče pro výpočet průvěsu (cca +40 °C)
+COND_RADIUS = 0.02     # m – poloměr vodiče v modelu (zvětšeno kvůli viditelnosti)
+
+C_CONCRETE = (170, 170, 164)
+C_CONCRETE_PAINT = (126, 146, 120)
+C_STEEL = (128, 133, 140)
+C_INSUL = (226, 224, 214)
+C_STRING = (150, 68, 52)
+C_COND_OLD = (196, 198, 204)
+C_COND_NEW = (235, 120, 60)
+C_TRAFO = (86, 104, 92)
+C_BOX = (205, 207, 210)
+C_FUSE = (180, 60, 50)
+
+L_POLE_OLD, L_POLE_NEW = "VN – sloupy stávající", "VN – sloupy nové"
+L_KONZ, L_INS = "VN – konzoly", "VN – izolátory a řetězce"
+L_COND_OLD, L_COND_NEW = "VN – vodiče stávající", "VN – vodiče nové"
+L_US, L_TS, L_CABLE = "VN – úsekové odpínače", "VN – trafostanice BTS", "VN – kabelové svody"
+
+
+# --------------------------------------------------------------------------
+# geometrie
+# --------------------------------------------------------------------------
+class Geo:
+    def __init__(self):
+        self.model = w.Model()
+        self.layer_info: dict[str, dict] = {}
+
+    def add(self, layer, rgb, tris):
+        if layer not in self.layer_info:
+            self.layer_info[layer] = {"visible": True, "color": "#%02x%02x%02x" % rgb}
+        self.model.add(layer, rgb, np.asarray(tris, dtype=float).reshape(-1, 3, 3), None, None)
+
+    # válec / komolý kužel mezi body p0 a p1
+    def cyl(self, layer, rgb, p0, p1, r0, r1=None, n=12, caps=True):
+        r1 = r0 if r1 is None else r1
+        p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+        ax = p1 - p0
+        ln = np.linalg.norm(ax)
+        if ln < 1e-9:
+            return
+        ax /= ln
+        ref = np.array([0, 0, 1.0]) if abs(ax[2]) < 0.9 else np.array([1.0, 0, 0])
+        u = np.cross(ax, ref)
+        u /= np.linalg.norm(u)
+        v = np.cross(ax, u)
+        a = np.linspace(0, 2 * math.pi, n + 1)[:-1]
+        ring = np.cos(a)[:, None] * u + np.sin(a)[:, None] * v
+        b, t = p0 + r0 * ring, p1 + r1 * ring
+        tris = []
+        for i in range(n):
+            j = (i + 1) % n
+            tris += [(b[i], b[j], t[j]), (b[i], t[j], t[i])]
+            if caps:
+                tris += [(p0, b[j], b[i]), (p1, t[i], t[j])]
+        self.add(layer, rgb, tris)
+
+    # kvádr: střed, osy (e1, e2, e3) jednotkové, rozměry
+    def box(self, layer, rgb, c, e1, e2, e3, s1, s2, s3):
+        c = np.asarray(c, float)
+        e = [np.asarray(x, float) * s / 2 for x, s in zip((e1, e2, e3), (s1, s2, s3))]
+        P = [c + i * e[0] + j * e[1] + k * e[2] for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]
+        faces = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+        tris = []
+        for a, b, cc, d in faces:
+            tris += [(P[a], P[b], P[cc]), (P[a], P[cc], P[d])]
+        self.add(layer, rgb, tris)
+
+    # nosník (profil s x s) mezi dvěma body
+    def beam(self, layer, rgb, p0, p1, s=0.08):
+        p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+        ax = p1 - p0
+        ln = np.linalg.norm(ax)
+        if ln < 1e-9:
+            return
+        ax /= ln
+        ref = np.array([0, 0, 1.0]) if abs(ax[2]) < 0.9 else np.array([1.0, 0, 0])
+        u = np.cross(ref, ax)
+        u /= np.linalg.norm(u)
+        v = np.cross(ax, u)
+        self.box(layer, rgb, (p0 + p1) / 2, ax, u, v, ln, s, s)
+
+    def tube(self, layer, rgb, pts, r, n=6):
+        pts = [np.asarray(p, float) for p in pts]
+        for a, b in zip(pts, pts[1:]):
+            self.cyl(layer, rgb, a, b, r, n=n, caps=False)
+
+
+# --------------------------------------------------------------------------
+# data výkresu
+# --------------------------------------------------------------------------
+@dataclass
+class Pole:
+    idx: int
+    xy: np.ndarray
+    sources: set = field(default_factory=set)
+    num: str | None = None
+    length: float | None = None
+    force: int | None = None
+    new: bool = False
+    painted: bool = False
+    konz: list = field(default_factory=list)       # texty konzol
+    us: bool = False
+    ts: bool = False
+    ts_name: str = ""
+    cable: bool = False
+    spans: list = field(default_factory=list)      # indexy rozpětí
+    notes: list = field(default_factory=list)
+    # odvozené
+    z_top: float = 0.0
+    frame: tuple = None
+    attach: dict = field(default_factory=dict)     # span idx -> [3 body]
+
+
+@dataclass
+class Span:
+    a: int
+    b: int
+    src: str
+    new: bool = False
+    cond: str = ""
+    sag: float = 0.0
+
+
+def _txt(e) -> str:
+    try:
+        return e.plain_text() if e.dxftype() == "MTEXT" else e.dxf.text
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _num(s: str) -> float:
+    return float(s.replace(",", ".").replace(" ", ""))
+
+
+HEIGHT_RE = re.compile(r"(\d{1,2}[,.]\d)\s*m\s*/\s*(\d{1,2})\s*kN")
+
+
+def read_drawing(doc, report: list[str]):
+    msp = doc.modelspace()
+    cand = []          # (xy, source)
+    texts = []         # (layer, xy, text, type)
+    routes = []        # (layer, [xy...])
+    lines = []         # libovolné čáry (pro odbočky)
+    inserts_us, inserts_ts, cables = [], [], []
+    for e in msp:
+        t = e.dxftype()
+        lay = e.dxf.get("layer", "0")
+        try:
+            if t == "INSERT":
+                p = np.array([e.dxf.insert.x, e.dxf.insert.y])
+                if re.match(r"^PB\s*\d+\s*kV", lay):
+                    cand.append((p, lay))
+                elif lay.startswith("Stanice vn"):
+                    cand.append((p, lay))
+                    inserts_ts.append(p)
+                elif lay.startswith("Úsečník"):
+                    inserts_us.append(p)
+            elif t in ("TEXT", "MTEXT"):
+                p = np.array([e.dxf.insert.x, e.dxf.insert.y])
+                texts.append((lay, p, _txt(e), t))
+            elif t in ("LWPOLYLINE", "POLYLINE", "LINE"):
+                if t == "LINE":
+                    pts = [np.array([e.dxf.start.x, e.dxf.start.y]), np.array([e.dxf.end.x, e.dxf.end.y])]
+                elif t == "LWPOLYLINE":
+                    pts = [np.array(p[:2], float) for p in e.get_points()]
+                else:
+                    pts = [np.array([v.dxf.location.x, v.dxf.location.y]) for v in e.vertices]
+                if len(pts) < 2:
+                    continue
+                if re.search(r"Vedení .*kV venkovní", lay):
+                    routes.append((lay, pts))
+                elif re.search(r"Vedení .*kV kabelové", lay):
+                    cables.append(pts)
+                else:
+                    lines.append((lay, pts))
+        except Exception:  # noqa: BLE001
+            continue
+
+    # sloučit kandidáty do podpěrných bodů (bloky PB + stanice na stejném místě)
+    poles: list[Pole] = []
+    for p, src in cand:
+        for q in poles:
+            if np.linalg.norm(q.xy - p) < 1.0:
+                q.sources.add(src)
+                break
+        else:
+            poles.append(Pole(len(poles), p.copy(), {src}))
+
+    def nearest(p, maxd):
+        best, bd = None, maxd
+        for q in poles:
+            d = float(np.linalg.norm(q.xy - p))
+            if d < bd:
+                best, bd = q, d
+        return best
+
+    # rozpětí z polylinií tras a z čar PB–PB
+    spans: list[Span] = []
+    seen = set()
+
+    def add_span(a, b, src):
+        key = (min(a.idx, b.idx), max(a.idx, b.idx))
+        if a is b or key in seen:
+            return
+        seen.add(key)
+        spans.append(Span(a.idx, b.idx, src))
+
+    for lay, pts in routes:
+        chain = []
+        for p in pts:
+            q = nearest(p, 2.5)
+            if q is not None and (not chain or chain[-1] is not q):
+                chain.append(q)
+        for a, b in zip(chain, chain[1:]):
+            add_span(a, b, lay)
+    for lay, pts in lines:
+        a, b = nearest(pts[0], 1.5), nearest(pts[-1], 1.5)
+        if a and b and a is not b and np.linalg.norm(a.xy - b.xy) > 10:
+            add_span(a, b, f"čára ({lay})")
+    for i, s in enumerate(spans):
+        poles[s.a].spans.append(i)
+        poles[s.b].spans.append(i)
+
+    # ---- popisky u sloupů -------------------------------------------------
+    for lay, p, txt, t in texts:
+        if not lay.startswith("Popiskový text - PB vn") and not lay.startswith("Popiskový text - Konzole"):
+            continue
+        q = nearest(p, 15.0)
+        if q is None:
+            continue
+        txt = txt.strip()
+        if "SJZ" in lay and txt:
+            q.num = q.num or txt
+        elif "Výška" in lay:
+            m = HEIGHT_RE.search(txt)
+            if m and q.length is None:
+                q.length, q.force = _num(m.group(1)), int(m.group(2))
+            elif "Nezji" in txt:
+                q.notes.append("výška a síla ve výkresu „Nezjištěno“")
+        elif "Konzole" in lay and txt:
+            q.konz.append(txt)
+        if "natírané" in lay and "nenatírané" not in lay:
+            q.painted = True
+
+    # ---- projektové texty (MTEXT): souřadnice, nové PB, vybavení -----------
+    def pole_by_num(num, p):
+        cands = [q for q in poles if q.num == num]
+        return min(cands, key=lambda q: float(np.linalg.norm(q.xy - p)), default=None)
+
+    for lay, p, txt, t in texts:
+        for m in re.finditer(r"(?:PB|sloup)\s*č\.\s*(\w+)\s*X\s*=\s*(-?[\d.]+)\s*Y\s*=\s*(-?[\d.]+)", txt):
+            q = nearest(np.array([float(m.group(2)), float(m.group(3))]), 2.0)
+            if q is not None:
+                q.num, q.new = m.group(1), True
+        m = re.search(r"Podpěrný bod:.*?č\.\s*(\w+).*?X\s*=\s*(-?[\d.]+)\s*;?\s*Y\s*=\s*(-?[\d.]+)", txt, re.S)
+        if m:
+            q = nearest(np.array([float(m.group(2)), float(m.group(3))]), 2.0)
+            if q is not None:
+                q.num, q.new = m.group(1), True
+    for lay, p, txt, t in texts:
+        nums = set(re.findall(r"(?:PB|sloup(?: \(JB\))?|bod:[^č]*)\s*č\.\s*(\w+)", txt))
+        if len(nums) != 1:
+            continue
+        q = pole_by_num(nums.pop(), p)
+        if q is None or np.linalg.norm(q.xy - p) > 120:
+            continue
+        m = re.search(r"Nov\w*\s+(?:PB|betonový sloup(?: \(JB\))?|Podpěrný bod)[^\n]*?(?:JB\s*|typ\s*|\n)?(\d{1,2}[,.]\d)\s*m\s*/\s*(\d{1,2})\s*kN", txt)
+        m2 = re.search(r"Podpěrný bod:\s*JB\s*(\d{1,2}[,.]\d)\s*m\s*/\s*(\d{1,2})\s*kN", txt)
+        m = m or m2
+        if m:
+            q.length, q.force, q.new = _num(m.group(1)), int(m.group(2)), True
+        for km in re.finditer(r"(Konzola[^:\n]*|ONZ\.PARAT[^:\n]*)", txt):
+            k = km.group(1).strip()
+            if k not in q.konz:
+                q.konz.append(k)
+        if re.search(r"trafostanice", txt, re.I):
+            q.ts = True
+            m = re.search(r"Název:\s*([^\n]+)", txt)
+            if m:
+                q.ts_name = m.group(1).strip()
+            m = re.search(r"transformátor 22/0,4 kV - (\d+) kVA", txt)
+            if m:
+                q.ts_name += f" ({m.group(1)} kVA)"
+        if re.search(r"ODPÍNAČ|odpínač", txt):
+            q.us = True
+
+    # ---- vodiče: každý popis k nejbližšímu rozpětí ------------------------
+    def seg_dist(p, a, b):
+        ab = b - a
+        t = np.clip(np.dot(p - a, ab) / max(np.dot(ab, ab), 1e-9), 0, 1)
+        return float(np.linalg.norm(p - (a + t * ab)))
+
+    def nearest_span(p, maxd):
+        best, bd = None, maxd
+        for s in spans:
+            d = seg_dist(p, poles[s.a].xy, poles[s.b].xy)
+            if d < bd:
+                best, bd = s, d
+        return best
+
+    region_cond = []
+    for lay, p, txt, t in texts:
+        if "AlFe" not in txt:
+            continue
+        m = re.search(r"AlFe\s*6?\s*(?:3\s*x\s*)?(\d+)", txt.replace("AlFe 3x", "AlFe 3x"))
+        if not m:
+            continue
+        cond = f"AlFe {m.group(1)}"
+        if lay.startswith("Popiskový text - Vedení vn venkovní") or "venkovní vedení" in txt:
+            s = nearest_span(p, 20.0)
+            if s is not None:
+                s.cond = cond
+                if re.search(r"Nové venkovní vedení", txt):
+                    s.new = True
+            region_cond.append((p, cond))
+        elif "Stávající vodiče" in txt:
+            region_cond.append((p, cond))
+
+    # stanice, úsečníky, kabely
+    for p in inserts_ts:
+        q = nearest(p, 3.0)
+        if q:
+            q.ts = True
+    for p in inserts_us:
+        q = nearest(p, 3.0)
+        if q:
+            q.us = True
+    for pts in cables:
+        for p in (pts[0], pts[-1]):
+            q = nearest(p, 3.0)
+            if q:
+                q.cable = True
+    for lay, p, txt, t in texts:
+        if lay.startswith("Popiskový text - Distribuční stanice - Název Bližší"):
+            q = nearest(p, 8.0)
+            if q and q.ts and not q.ts_name:
+                q.ts_name = txt.strip()
+    return poles, spans, region_cond
+
+
+def pick_component(poles, spans, all_parts: bool):
+    """Vybere souvislou část vedení (výkres může obsahovat více kopií trasy)."""
+    parent = list(range(len(poles)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for s in spans:
+        parent[find(s.a)] = find(s.b)
+    comps: dict[int, list[int]] = {}
+    for q in poles:
+        if q.spans:
+            comps.setdefault(find(q.idx), []).append(q.idx)
+    if not comps:
+        return [], comps
+    if all_parts:
+        return sorted(i for c in comps.values() for i in c), comps
+
+    def score(c):
+        return (sum(poles[i].new for i in c), sum(spans[k].new for i in c for k in poles[i].spans), len(c))
+
+    best = max(comps.values(), key=score)
+    return sorted(best), comps
+
+
+# --------------------------------------------------------------------------
+# stavba modelu
+# --------------------------------------------------------------------------
+def unit(v):
+    n = np.linalg.norm(v)
+    return v / n if n > 1e-12 else v
+
+
+def build(poles, spans, sel, geo: Geo, region_cond):
+    selset = set(sel)
+    spans_sel = [i for i, s in enumerate(spans) if s.a in selset and s.b in selset]
+    labels = []
+
+    # výchozí vodič pro rozpětí bez popisu
+    default_cond = "AlFe 35"
+    if region_cond:
+        cx = np.mean([poles[i].xy for i in sel], axis=0)
+        default_cond = min(region_cond, key=lambda c: np.linalg.norm(c[0] - cx))[1]
+    for i in spans_sel:
+        if not spans[i].cond:
+            spans[i].cond = default_cond
+
+    for pi in sel:
+        q = poles[pi]
+        if q.length is None:
+            q.length, q.force = 10.5, (20 if q.ts else 10)
+            q.notes.append("výška neuvedena – použito JB 10,5 m/%d kN" % q.force)
+        f = min(POLE_TABLE, key=lambda k: abs(k - (q.force or 10)))
+        d1, d2, emb = POLE_TABLE[f]
+        if q.length < 10:  # kratší sloupy
+            emb = 1.6
+        q.z_top = q.length - emb
+        d_ground = d2 + (d1 - d2) * emb / q.length
+        xy = q.xy
+        base = np.array([xy[0], xy[1], 0.0])
+        top = np.array([xy[0], xy[1], q.z_top])
+        rgb = C_CONCRETE_PAINT if q.painted else C_CONCRETE
+        geo.cyl(L_POLE_NEW if q.new else L_POLE_OLD, rgb, base, top, d_ground / 2, d1 / 2, n=16)
+        q.r_top = d1 / 2
+
+        # směry rozpětí
+        dirs = {}
+        for si in q.spans:
+            if si not in spans_sel:
+                continue
+            s = spans[si]
+            other = poles[s.b if s.a == pi else s.a]
+            dirs[si] = unit(other.xy - xy)
+        q.dirs = dirs
+        keys = list(dirs)
+        main = keys
+        if len(keys) > 2:   # odbočný sloup: hlavní dvojice = nejvíc protilehlá
+            best = min(((a, b) for ia, a in enumerate(keys) for b in keys[ia + 1:]),
+                       key=lambda ab: float(np.dot(dirs[ab[0]], dirs[ab[1]])))
+            main = list(best)
+        q.main = main
+        q.branch = [k for k in keys if k not in main]
+        if len(main) == 2:
+            a, b = dirs[main[0]], dirs[main[1]]
+            along = unit(b - a) if np.linalg.norm(b - a) > 1e-6 else unit(np.array([-a[1], a[0]]))
+            angle = math.degrees(math.acos(max(-1.0, min(1.0, float(np.dot(-a, b))))))
+        elif len(main) == 1:
+            along, angle = -dirs[main[0]], 0.0
+        else:
+            along, angle = np.array([1.0, 0.0]), 0.0
+        q.angle = angle
+        lat = np.array([-along[1], along[0]])
+        q.frame = (np.append(along, 0.0), np.append(lat, 0.0))
+        build_pole_equipment(q, geo)
+
+        head = f"PB č. {q.num}" if q.num else "PB"
+        sub = [f"JB {q.length:.1f} m/{q.force} kN".replace(".", ",")]
+        if q.new:
+            sub.append("NOVÝ")
+        if q.ts:
+            sub.append("TS " + q.ts_name if q.ts_name else "TS")
+        if q.us:
+            sub.append("úsekový odpínač")
+        labels.append({"pos": [xy[0], xy[1], q.z_top + 3.0], "h": head, "t": "\n".join(sub)})
+
+    # vodiče
+    for si in spans_sel:
+        s = spans[si]
+        A, B = poles[s.a], poles[s.b]
+        pa, pb = A.attach.get(si), B.attach.get(si)
+        if not pa or not pb:
+            continue
+        d = unit(B.xy - A.xy)
+
+        def lat_of(p, ref=A.xy, d=d):
+            v = np.asarray(p[:2]) - ref
+            return d[0] * v[1] - d[1] * v[0]
+
+        pa = sorted(pa, key=lat_of)
+        pb = sorted(pb, key=lat_of)
+        m = re.search(r"(\d+)", s.cond)
+        sec = int(m.group(1)) if m else 35
+        key = min(CONDUCTORS, key=lambda k: abs(k - sec))
+        area, mass, _diam = CONDUCTORS[key]
+        H = SAG_STRESS * area   # N
+        L = float(np.linalg.norm(B.xy - A.xy))
+        s.sag = 9.81 * mass * L * L / (8 * H)
+        layer, rgb = (L_COND_NEW, C_COND_NEW) if s.new else (L_COND_OLD, C_COND_OLD)
+        n = max(8, int(L / 3))
+        for p0, p1 in zip(pa, pb):
+            p0, p1 = np.asarray(p0), np.asarray(p1)
+            pts = []
+            for k in range(n + 1):
+                t = k / n
+                p = p0 + (p1 - p0) * t
+                p[2] -= 4 * s.sag * t * (1 - t)
+                pts.append(p)
+            geo.tube(layer, rgb, pts, COND_RADIUS, n=6)
+    return spans_sel, labels
+
+
+def build_pole_equipment(q: Pole, geo: Geo):
+    """Konzoly, izolátory, odpínače, trafostanice; plní q.attach (body uchycení vodičů)."""
+    along, lat = q.frame
+    Z = np.array([0, 0, 1.0])
+    c = np.array([q.xy[0], q.xy[1], 0.0])
+    zt = q.z_top
+    kz = " ".join(q.konz).lower()
+
+    def P(u, z, a=0.0, lat_=lat, along_=along):
+        return c + u * lat_ + a * along_ + z * Z
+
+    anchor_all = ("kotev" in kz or "těžká" in kz or "tezka" in kz or q.ts
+                  or len(q.dirs) == 1 or q.angle > 25)
+
+    # --- hlavní konzola ------------------------------------------------------
+    if q.ts:
+        kind = "bts"
+    elif "pařát" in kz or "parat" in kz:
+        kind = "parat"
+    elif "rovinná" in kz or "rovinna" in kz:
+        kind = "rov_tezka" if "těžká" in kz else "rov_lehka"
+    else:
+        kind = "rov_tezka" if anchor_all else "rov_lehka"
+        q.notes.append("typ konzoly neuveden – zvolena konzola rovinná " + ("těžká" if anchor_all else "lehká"))
+    q.kind = kind
+
+    phases = []   # (bod na konzole, podpěrný izolátor?)
+    if kind in ("rov_lehka", "rov_tezka"):
+        # A202.023J: nosník 3000 mm, 670 mm nad objímkou, izolátory ±1440 mm a uprostřed
+        zb = zt + 0.55
+        s = 0.10 if kind == "rov_tezka" else 0.08
+        geo.beam(L_KONZ, C_STEEL, P(-1.5, zb), P(1.5, zb), s)
+        for sg in (-1, 1):
+            geo.beam(L_KONZ, C_STEEL, P(sg * 0.13, zt - 0.30), P(sg * 0.63, zb - 0.04), 0.06)
+        geo.box(L_KONZ, C_STEEL, P(0, zt - 0.25), along, lat, Z, 0.30, 0.30, 0.35)
+        phases = [P(u, zb + s / 2) for u in (-1.44, 0.0, 1.44)]
+    elif kind == "parat":
+        # A202.022I Pařát III: sloupek 1500 mm, ramena ±820 mm (590 mm nad objímkou), vrchol 2090 mm
+        z0 = zt - 0.45
+        geo.beam(L_KONZ, C_STEEL, P(0, z0), P(0, z0 + 2.09), 0.09)
+        for sg in (-1, 1):
+            geo.beam(L_KONZ, C_STEEL, P(0, z0 + 0.18), P(sg * 0.45, z0 + 0.05), 0.07)
+            geo.beam(L_KONZ, C_STEEL, P(sg * 0.45, z0 + 0.05), P(sg * 0.82, z0 + 0.59), 0.07)
+            geo.beam(L_KONZ, C_STEEL, P(sg * 0.25, z0 + 1.5), P(0, z0 + 2.0), 0.04)
+        geo.box(L_KONZ, C_STEEL, P(0, z0 + 0.6), along, lat, Z, 0.32, 0.32, 0.30)
+        phases = [P(-0.82, z0 + 0.62), P(0, z0 + 2.12), P(0.82, z0 + 0.62)]
+    elif kind == "bts":
+        # B500.001F: rovinná konzola VN 2100 mm 10 cm pod vrcholem, uchycení ±1000 mm
+        zb = zt - 0.10
+        geo.beam(L_KONZ, C_STEEL, P(-1.05, zb), P(1.05, zb), 0.09)
+        geo.box(L_KONZ, C_STEEL, P(0, zb), along, lat, Z, 0.32, 0.32, 0.16)
+        phases = [P(u, zb) for u in (-1.0, 0.0, 1.0)]
+        # ochranné zakončení vrcholu
+    if kind != "bts":
+        geo.cyl(L_KONZ, C_STEEL, P(0, zt), P(0, zt + 0.03), q.r_top + 0.01, n=16)
+
+    def hang(points, span_ids, anchor, layer=L_INS):
+        """Izolátory: podpěrné (vodič nahoře) nebo kotevní řetězce ve směru rozpětí."""
+        for si in span_ids:
+            d3 = np.append(q.dirs[si], 0.0)
+            res = []
+            for p in points:
+                if anchor:
+                    start = p + d3 * 0.12
+                    end = start + d3 * 0.62
+                    geo.cyl(layer, C_STRING, start, end, 0.045, n=10)
+                    for k in range(4):   # talíře kompozitu
+                        geo.cyl(layer, C_STRING, start + d3 * (0.12 + 0.12 * k),
+                                start + d3 * (0.14 + 0.12 * k), 0.07, n=10)
+                    res.append(end)
+                else:
+                    res.append(p + Z * 0.30)
+            q.attach[si] = res
+        if not anchor:
+            for p in points:
+                geo.cyl(layer, C_INSUL, p, p + Z * 0.27, 0.055, 0.04, n=12)
+                geo.cyl(layer, C_INSUL, p + Z * 0.06, p + Z * 0.08, 0.09, n=12)
+                geo.cyl(layer, C_INSUL, p + Z * 0.15, p + Z * 0.17, 0.08, n=12)
+
+    hang(phases, q.main, anchor_all)
+
+    # --- odbočná konzola (A202.023J rovinná odbočná 1000 mm) ---------------------
+    for si in q.branch:
+        d3 = np.append(q.dirs[si], 0.0)
+        bl = np.array([-d3[1], d3[0], 0.0])
+        zb = zt - 1.0
+        geo.beam(L_KONZ, C_STEEL, P(0, zb) + d3 * 0.25 - bl * 1.0, P(0, zb) + d3 * 0.25 + bl * 1.0, 0.09)
+        geo.beam(L_KONZ, C_STEEL, P(0, zb), P(0, zb) + d3 * 0.25, 0.09)
+        pts = [P(0, zb) + d3 * 0.25 + bl * u for u in (-0.9, 0.0, 0.9)]
+        hang(pts, [si], True)
+        q.konz.append("(odbočná konzola pro odbočku)") if not any("odbočn" in k.lower() for k in q.konz) else None
+
+    # --- konzola pro koncovky / omezovače -------------------------------------
+    if "koncov" in kz or "omezova" in kz:
+        zb = zt - 1.0
+        geo.beam(L_KONZ, C_STEEL, P(-0.8, zb), P(0.8, zb), 0.07)
+        for u in (-0.6, 0.0, 0.6):
+            geo.cyl(L_INS, C_INSUL, P(u, zb + 0.035), P(u, zb + 0.33), 0.04, n=10)
+
+    # --- úsekový odpínač (FLC / KBE) ----------------------------------------------
+    if q.us:
+        zb = zt - (1.9 if "koncov" in kz else 1.3)
+        side = -along * 0.0
+        geo.beam(L_US, C_STEEL, P(-1.0, zb) + side, P(1.0, zb) + side, 0.10)
+        geo.box(L_US, C_STEEL, P(0, zb), along, lat, Z, 0.30, 0.30, 0.25)
+        for u in (-0.75, 0.0, 0.75):
+            for a in (-0.22, 0.22):
+                geo.cyl(L_US, C_INSUL, P(u, zb + 0.05, a), P(u, zb + 0.40, a), 0.045, n=10)
+            geo.beam(L_US, (210, 210, 215), P(u, zb + 0.42, -0.28), P(u, zb + 0.42, 0.28), 0.03)
+        # táhlo pohonu a pohon
+        geo.cyl(L_US, C_STEEL, P(0, 1.2, -(q.r_top + 0.12)), P(0, zb - 0.1, -(q.r_top + 0.12)), 0.02, n=8)
+        geo.box(L_US, C_STEEL, P(0, 1.1, -(q.r_top + 0.12)), along, lat, Z, 0.14, 0.22, 0.30)
+
+    # --- kabelový svod -------------------------------------------------------------
+    if q.cable and not q.ts:
+        off = along * (q.r_top + 0.10)
+        geo.cyl(L_CABLE, (40, 40, 42), P(0, 0.0) + off, P(0, zt - 1.2) + off, 0.045, n=10)
+        for u in (-0.3, 0.0, 0.3):
+            geo.cyl(L_CABLE, (60, 60, 62), P(u, zt - 1.25) + off, P(u, zt - 0.85) + off, 0.035, n=8)
+
+    # --- sloupová trafostanice BTS (B500.001F) ------------------------------------------
+    if q.ts:
+        # transformátor na straně přívodu (proti směru „along“ = k přicházejícímu vedení)
+        t_dir = -along if q.main else along
+        t_lat = np.array([-t_dir[1], t_dir[0], 0.0])
+        zf = zt - 0.10 - 1.60       # konzola pojistek VN (1600 mm pod konzolou VN)
+        for sg in (-1, 1):          # pár konzol pojistek (2 ks), nosník 1300 mm
+            geo.beam(L_TS, C_STEEL, c + t_lat * -0.65 + t_dir * sg * 0.2 + Z * zf,
+                     c + t_lat * 0.65 + t_dir * sg * 0.2 + Z * zf, 0.065)
+        fuse_tops = []
+        for u in (-0.55, 0.0, 0.55):
+            base = c + t_lat * u + t_dir * 0.32 + Z * (zf + 0.04)
+            geo.box(L_TS, C_STEEL, base + Z * 0.02, t_dir, t_lat, Z, 0.10, 0.08, 0.04)
+            geo.cyl(L_TS, C_INSUL, base + Z * 0.04, base + Z * 0.20, 0.04, n=10)
+            geo.cyl(L_TS, C_FUSE, base + Z * 0.20, base + Z * 0.52, 0.03, n=10)
+            geo.cyl(L_TS, C_INSUL, base + Z * 0.52, base + Z * 0.66, 0.04, n=10)
+            fuse_tops.append(base + Z * 0.66)
+        # transformátor: vývody VN min. 5,0 m nad terénem (B500.001F)
+        z_bush = max(5.0, zf - 1.6)
+        tb_h, tb_w, tb_d = 1.05, 1.15, 0.75   # 160–400 kVA
+        z_plat = z_bush - 0.30 - tb_h
+        tc = c + t_dir * 0.85
+        # konzola pod transformátor 1280 x 1000 mm, vzpěry
+        for sg in (-0.5, 0.5):
+            geo.beam(L_TS, C_STEEL, c + t_lat * sg + Z * (z_plat - 0.05),
+                     c + t_lat * sg + t_dir * 1.33 + Z * (z_plat - 0.05), 0.10)
+            geo.beam(L_TS, C_STEEL, c + t_lat * sg + t_dir * 0.2 + Z * (z_plat - 1.0),
+                     c + t_lat * sg + t_dir * 1.0 + Z * (z_plat - 0.08), 0.06)
+        face = c + t_dir * (q.r_top + 0.03)
+        for sg in (-0.19, 0.19):    # svislé nosníky XJA03 (1130 mm) a třmeny
+            geo.beam(L_TS, C_STEEL, face + t_lat * sg + Z * (z_plat - 1.13), face + t_lat * sg + Z * (z_plat - 0.05), 0.06)
+        for zz in (z_plat - 1.10, z_plat - 0.58, z_plat - 0.08):
+            geo.beam(L_TS, C_STEEL, face - t_lat * 0.30 + Z * zz, face + t_lat * 0.30 + Z * zz, 0.05)
+        geo.box(L_TS, C_TRAFO, tc + Z * (z_plat + tb_h / 2), t_dir, t_lat, Z, tb_d, tb_w, tb_h)
+        for k in range(-3, 4):      # žebra chladiče
+            geo.box(L_TS, C_TRAFO, tc + t_lat * (k * 0.15) + t_dir * (tb_d / 2 + 0.07) + Z * (z_plat + tb_h * 0.45),
+                    t_dir, t_lat, Z, 0.14, 0.02, tb_h * 0.75)
+        geo.box(L_TS, C_TRAFO, tc + Z * (z_plat + tb_h + 0.12) - t_dir * 0.05, t_dir, t_lat, Z, 0.30, 0.55, 0.24)
+        bush = []
+        for u in (-0.32, 0.0, 0.32):
+            b0 = tc + t_lat * u + t_dir * 0.18 + Z * (z_plat + tb_h)
+            geo.cyl(L_TS, C_INSUL, b0, b0 + Z * 0.30, 0.045, 0.03, n=10)
+            bush.append(b0 + Z * 0.30)
+        for u in (-0.2, -0.07, 0.07, 0.2):
+            b0 = tc + t_lat * u - t_dir * 0.22 + Z * (z_plat + tb_h)
+            geo.cyl(L_TS, C_INSUL, b0, b0 + Z * 0.16, 0.03, n=8)
+        # propojení: konzola VN -> pojistky (AlFe), pojistky -> vývody (pás Al)
+        ph = sorted(phases, key=lambda p: float(np.dot(p - c, t_lat)))
+        ft = sorted(fuse_tops, key=lambda p: float(np.dot(p - c, t_lat)))
+        bs = sorted(bush, key=lambda p: float(np.dot(p - c, t_lat)))
+        for a, b, cc in zip(ph, ft, bs):
+            mid = (a + b) / 2 + t_dir * 0.15
+            geo.tube(L_TS, C_COND_OLD, [a, mid, b], 0.012)
+            fb = b - Z * 0.66
+            geo.tube(L_TS, (200, 200, 205), [fb, fb - Z * 0.3 + t_dir * 0.1, cc + Z * 0.15, cc], 0.012)
+        # rozváděč NN SVS-B na praporcové konzole + ochranná trubka Js 90
+        r_dir = -t_dir
+        rc = c + r_dir * 0.55 + Z * 1.25
+        geo.box(L_TS, C_BOX, rc, r_dir, np.cross(Z, r_dir), Z, 0.40, 1.00, 1.30)
+        geo.beam(L_TS, C_STEEL, c + Z * 0.45, c + r_dir * 0.75 + Z * 0.45, 0.06)
+        geo.beam(L_TS, C_STEEL, c + Z * 1.2, c + r_dir * 0.35 + Z * 0.55, 0.05)
+        pipe_off = np.cross(Z, t_dir) * (q.r_top + 0.12)
+        geo.cyl(L_TS, (60, 62, 66), c + pipe_off + Z * 1.9, c + pipe_off + Z * (z_plat - 0.1), 0.045, n=10)
+        geo.tube(L_TS, (60, 62, 66), [c + pipe_off + Z * (z_plat - 0.1), tc - t_dir * 0.2 + Z * (z_plat + tb_h + 0.1)], 0.03)
+
+
+# --------------------------------------------------------------------------
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="trasa3d",
+                                 description="3D model venkovního vedení VN z 2D výkresu trasy (DWG/DXF).")
+    ap.add_argument("input", help="výkres trasy .dwg nebo .dxf")
+    ap.add_argument("-o", "--output", default="vystup", help="výstupní adresář")
+    ap.add_argument("--vse", action="store_true", help="všechny části vedení ve výkresu (jinak jen projektovaná)")
+    ap.add_argument("--no-embed", action="store_true", help="nevkládat .glb do HTML")
+    ap.add_argument("--no-install", action="store_true", help="neinstalovat LibreDWG automaticky")
+    args = ap.parse_args(argv)
+    import logging
+    logging.getLogger("ezdxf").setLevel(logging.ERROR)
+
+    t0 = time.time()
+    src = Path(args.input).resolve()
+    out = Path(args.output).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix="trasa3d-"))
+    try:
+        if src.suffix.lower() == ".dwg":
+            exe = w.ensure_dwg2dxf(not args.no_install)
+            dxf = tmp / (src.stem + ".dxf")
+            w.log(f"[1/4] DWG → DXF ({exe}) …")
+            ok, msg = w.dwg_to_dxf(exe, src, dxf)
+            if not ok:
+                w.log("dwg2dxf selhal:\n" + msg[-1500:])
+                return 3
+        else:
+            dxf = src
+        w.log("[2/4] Načítám výkres …")
+        rep = w.Report()
+        doc, _aud = w.load_dxf(dxf, tmp, rep)
+        notes: list[str] = []
+        poles, spans, region_cond = read_drawing(doc, notes)
+        sel, comps = pick_component(poles, spans, args.vse)
+        if not sel:
+            w.log("Ve výkresu jsem nenašel žádné rozpětí vedení (vrstvy „Vedení … kV venkovní“ + bloky PB).")
+            return 1
+        w.log(f"      podpěrných bodů celkem {sum(1 for q in poles if q.spans)}, "
+              f"souvislých částí vedení {len(comps)}, modeluji {'všechny' if args.vse else 'projektovanou'} "
+              f"({len(sel)} PB)")
+        w.log("[3/4] Stavím 3D model vedení …")
+        geo = Geo()
+        spans_sel, labels = build(poles, spans, sel, geo, region_cond)
+
+        # popisky do souřadnic glTF až po zápisu (známe posun počátku)
+        w.log("[4/4] Zapisuji glTF a HTML …")
+        glb = out / f"{src.stem}_vedeni3d.glb"
+        html = out / f"{src.stem}_vedeni3d.html"
+        extras = {"source": src.name, "dwg_version": "3D model vedení z 2D trasy (trasa3d)",
+                  "loaded": {"podpěrné body": len(sel), "rozpětí": len(spans_sel),
+                             "trafostanice": sum(poles[i].ts for i in sel),
+                             "úsekové odpínače": sum(poles[i].us for i in sel)}}
+        # předběžný zápis kvůli posunu počátku
+        totals = w.write_glb(geo.model, geo.layer_info, glb, extras)
+        cx, cy, cz = extras["origin_offset"]
+        extras["labels"] = [{"p": [l["pos"][0] - cx, l["pos"][2] - cz, -(l["pos"][1] - cy)], "h": l["h"], "t": l["t"]}
+                            for l in labels]
+        totals = w.write_glb(geo.model, geo.layer_info, glb, extras)
+        w.write_html(glb, html, f"{src.stem} – 3D vedení", embed=not args.no_embed)
+
+        # ---- zpráva ----
+        print()
+        print("Podpěrné body:")
+        print(f"  {'č.':>4}  {'sloup':<16} {'stav':<10} {'konzola / výstroj':<58} poznámka")
+        for i in sorted(sel, key=lambda i: (poles[i].num is None, str(poles[i].num).zfill(4))):
+            q = poles[i]
+            vyb = {"rov_lehka": "rovinná lehká", "rov_tezka": "rovinná těžká", "parat": "Pařát III",
+                   "bts": "BTS – rovinná konzola VN"}[q.kind]
+            if "kotev" in " ".join(q.konz).lower():
+                vyb += " kotevní"
+            extra = []
+            if q.branch:
+                extra.append("odbočná")
+            if "koncov" in " ".join(q.konz).lower():
+                extra.append("koncovky/omezovače")
+            if q.us:
+                extra.append("úsekový odpínač")
+            if q.ts:
+                extra.append("trafostanice" + (f" {q.ts_name}" if q.ts_name else ""))
+            if q.cable and not q.ts:
+                extra.append("kabelový svod")
+            s = vyb + (" + " + ", ".join(extra) if extra else "")
+            print(f"  {q.num or '?':>4}  JB {q.length:4.1f} m/{q.force:<2} kN  {'nový' if q.new else 'stávající':<10} "
+                  f"{s:<58} {'; '.join(q.notes)}".replace(".", ",", 1))
+        print()
+        print("Rozpětí:")
+        for si in spans_sel:
+            s = spans[si]
+            A, B = poles[s.a], poles[s.b]
+            L = float(np.linalg.norm(A.xy - B.xy))
+            print(f"  PB {A.num or '?':>3} – PB {B.num or '?':<3} {L:6.1f} m  {s.cond:<9} průvěs {s.sag:4.2f} m"
+                  f"  {'nové' if s.new else 'stávající'}")
+        print()
+        print(f"Model: {totals['triangles']:,} trojúhelníků, {len(geo.layer_info)} vrstev, "
+              f"{time.time() - t0:.1f} s".replace(",", " "))
+        print(f"glTF:  {glb}")
+        print(f"HTML:  {html}")
+        (out / f"{src.stem}_vedeni3d.json").write_text(json.dumps({
+            "poles": [{"num": poles[i].num, "x": float(poles[i].xy[0]), "y": float(poles[i].xy[1]),
+                       "length": poles[i].length, "force": poles[i].force, "new": poles[i].new,
+                       "konzoly": poles[i].konz, "kind": poles[i].kind, "us": poles[i].us, "ts": poles[i].ts,
+                       "ts_name": poles[i].ts_name, "notes": poles[i].notes} for i in sel],
+            "spans": [{"a": poles[spans[i].a].num, "b": poles[spans[i].b].num, "cond": spans[i].cond,
+                       "new": spans[i].new, "sag": round(spans[i].sag, 3),
+                       "length": round(float(np.linalg.norm(poles[spans[i].a].xy - poles[spans[i].b].xy)), 2)}
+                      for i in spans_sel],
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
+        return 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

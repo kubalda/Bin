@@ -49,6 +49,11 @@
     background: var(--bg); color: var(--muted); font-size: 15px; }
   #loading.err { color: #ff8b8b; white-space: pre-wrap; padding: 24px; text-align: center; }
   #panelBtn { display: none; }
+  #labels { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+  .lbl { position: absolute; left: 0; top: 0; white-space: pre; font-size: 11px; line-height: 1.25;
+    background: rgba(20, 23, 27, 0.78); border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px;
+    color: var(--text); text-align: center; }
+  .lbl b { color: #ffd166; }
   @media (max-width: 760px) {
     #panel { width: auto; right: 12px; top: auto; height: 45%; display: none; }
     #panel.open { display: flex; }
@@ -77,6 +82,7 @@
   <label class="toggle"><input type="checkbox" id="tEdges"> Hrany</label>
   <label class="toggle"><input type="checkbox" id="tLines" checked> Čáry</label>
   <label class="toggle"><input type="checkbox" id="tGround" checked> Podlaha</label>
+  <label class="toggle" id="tLabelsWrap" style="display:none"><input type="checkbox" id="tLabels" checked> Popisky</label>
 </div>
 <aside id="panel">
   <div class="head"><h2>Vrstvy</h2>
@@ -201,6 +207,7 @@ function setup(gltf) {
 
   buildLayerPanel();
   buildInfo(gltf);
+  buildLabels(ex.labels || []);
   setView('iso', false);
 }
 
@@ -255,6 +262,37 @@ function buildInfo(gltf) {
     <details><summary>Načtené objekty</summary><table>${rows(ex.loaded)}</table></details>
     ${ex.outliers ? `<div>${fmt(ex.outliers)} objektů daleko mimo model (pohled je ignoruje)</div>` : ''}
     ${failed ? `<details><summary>Nenačteno (${failed} typů)</summary><table>${rows(ex.failed)}</table></details>` : ''}`;
+}
+
+// ---- labels (optional, scene extras.labels = [{p: [x, y, z], t: "text", h: "bold head"}]) ----
+const labels = [];
+function buildLabels(list) {
+  if (!list.length) return;
+  const root = document.createElement('div');
+  root.id = 'labels';
+  document.body.appendChild(root);
+  for (const l of list) {
+    const el = document.createElement('div');
+    el.className = 'lbl';
+    if (l.h) { const b = document.createElement('b'); b.textContent = l.h; el.appendChild(b); el.appendChild(document.createTextNode(l.t ? '\n' : '')); }
+    if (l.t) el.appendChild(document.createTextNode(l.t));
+    root.appendChild(el);
+    labels.push({ el, p: new THREE.Vector3(...l.p) });
+  }
+  $('tLabelsWrap').style.display = '';
+  $('tLabels').onchange = (e) => { root.style.display = e.target.checked ? '' : 'none'; };
+}
+const _v = new THREE.Vector3();
+function updateLabels() {
+  if (!labels.length || !$('tLabels').checked) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  const camDist = camera.position.distanceTo(controls.target);
+  for (const l of labels) {
+    _v.copy(l.p).project(camera);
+    const vis = _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 && camera.position.distanceTo(l.p) < camDist * 2.5;
+    l.el.style.display = vis ? '' : 'none';
+    if (vis) l.el.style.transform = `translate(${(_v.x + 1) / 2 * w}px, ${(1 - _v.y) / 2 * h}px) translate(-50%, -100%) translateY(-6px)`;
+  }
 }
 
 // ---- views --------------------------------------------------------------
@@ -334,6 +372,7 @@ renderer.setAnimationLoop((now) => {
   stepAnim(now);
   controls.update();
   renderer.render(scene, camera);
+  updateLabels();
 });
 
 try {
@@ -341,6 +380,7 @@ try {
   const gltf = await new GLTFLoader().parseAsync(buf, '');
   setup(gltf);
   $('loading').remove();
+  window.__viewer = { camera, controls, scene, model };
   window.__viewerReady = true;
 } catch (err) {
   console.error(err);

@@ -62,6 +62,34 @@ uvedené zvlášť.
    zalomené texty), a objekty daleko od modelu (chybná data) ignoruje při
    nastavení kamery.
 
+## trasa3d – 3D vedení z 2D výkresu trasy
+
+`trasa3d.py` postaví 3D model venkovního vedení VN z běžného půdorysného výkresu
+(koordinační situace ČEZ Distribuce), který sám žádnou 3D geometrii nemá:
+
+```bash
+python trasa3d.py Test.dwg -o vystup/
+```
+
+Z výkresu čte:
+
+* podpěrné body – bloky na vrstvách `PB 22 kV`, `PB 35 kV`, `Stanice vn`,
+* popisky – číslo (SJZ), `10,5 m/3 kN`, typ konzoly, vodič (`Popiskový text - …`),
+* projektové texty – `Nový PB č. 16 / 10,5 m/15 kN`, `Souřadnice nového PB č. N X= Y=`,
+  vybavení PB (Pařát III kotevní, rovinná odbočná, ONZ + úsekový odpínač, trafostanice),
+* rozpětí – polylinie `Vedení … kV venkovní` a čáry kreslené z PB do PB (nová odbočka).
+
+Model obsahuje jen vedení a jeho součásti: betonové sloupy JB, konzoly (rovinná lehká/těžká,
+Pařát III, odbočná, pro koncovky), podpěrné izolátory a kotevní řetězce, vodiče s průvěsem,
+úsekové odpínače, kabelové svody a sloupové trafostanice BTS. Rozměry podle katalogových listů
+ČEZ Distribuce (A0201.201A, A202.022I, A202.023J, B500.001F, A206.001N). Průvěs se počítá
+z hmotnosti vodiče při vodorovném napětí 25 MPa, terén je rovný (0,00).
+
+Když výkres obsahuje více kopií trasy, vybere se část s projektovanými (novými) PB;
+`--vse` vymodeluje všechny. Prohlížeč ukazuje u sloupů popisky (číslo, typ, nový/stávající).
+Údaje, které ve výkresu chybí (např. výška „Nezjištěno“), se doplní výchozími hodnotami
+a vypíšou v poznámce.
+
 ## Parametry
 
 ```
