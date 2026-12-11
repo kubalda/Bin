@@ -1,0 +1,15 @@
+Prvek;List DSŽS;Skupina elementů DSŽS;Typ elementu DSŽS;Doplnit CCI;DS_Profese;Skupina elementů;Shoda;Označení položky;Typ stavebního výrobku;Stavební výrobek;Specifikace;Podrobná specifikace;Reference ;Materiál;Poznámka
+Sloup;Elementy doplněné dodavatelem;Kabelová trasa;Stožár;R/RB/EBC;Silnoproudá technologie;Silnoproudá technologie;návrh;;Sloup;Betonový sloup VN;Betonový sloup VN;;Technický list výrobce;Beton;DSŽS nemá třídu pro sloup VN distribuce – použit Stožár z listu Elementy doplněné dodavatelem
+Základ;Elementy doplněné dodavatelem;Kabelová trasa;Základ;R/RB/EBC;Silnoproudá technologie;Silnoproudá technologie;návrh;;Základ;Základ sloupu;Betonový základ sloupu VN;;Technický list výrobce;;
+Vodič;Elementy doplněné dodavatelem;Kabelová trasa;Vodič;R/RB/EBC;Silnoproudá technologie;Silnoproudá technologie;návrh;;Vodič;Vodič venkovního vedení VN;Vodič venkovního vedení VN 22 kV;;Technický list výrobce;AlFe;
+Lano;Elementy doplněné dodavatelem;Kabelová trasa;Lano;R/RB/EBC;Silnoproudá technologie;Silnoproudá technologie;návrh;;Lano;Lano;Lano;;Technický list výrobce;;
+Konzola;2.3.a Trakční vedení;Trakční podpěry;Břevno, výložník;;Silnoproudá technologie;Silnoproudá technologie;návrh;;Konzola;Konzola sloupu VN;Konzola sloupu VN;;Technický list výrobce;Ocel pozinkovaná;DSŽS nemá konzolu VN – nejbližší je Břevno, výložník (trakční podpěry)
+Izolátor;2.3.a Trakční vedení;Trakční vedení;Izolační prvek;;Silnoproudá technologie;Silnoproudá technologie;návrh;;Izolátor;Izolátor VN;Izolátor VN 22 kV;;Technický list výrobce;;
+Odpínač;2.3.a Trakční vedení;Trakční vedení;Odpojovač, odpínač;;Silnoproudá technologie;Silnoproudá technologie;návrh;;Odpínač;Úsekový odpínač VN;Úsekový odpínač VN 22 kV;;Technický list výrobce;;
+Svodič přepětí;2.3.a Trakční vedení;Trakční vedení;Omezovač přepětí;;Silnoproudá technologie;Silnoproudá technologie;návrh;;Svodič přepětí;Svodič přepětí VN;Svodič přepětí VN 22 kV;;Technický list výrobce;;
+Kabel;1.3 Silnoproudá technologie;Kabelová trasa;Kabel;;Silnoproudá technologie;Silnoproudá technologie;přesná;;Kabel;Kabel VN 22 kV;;;Technický list výrobce;;
+Výkop;1.3 Silnoproudá technologie;Kabelová trasa;Výkop;;Silnoproudá technologie;Silnoproudá technologie;přesná;;;;Výkop kabelové rýhy;;;;
+Uzemnění;1.3 Silnoproudá technologie;Silnoproudá technologie;Uzemnění;;Silnoproudá technologie;Silnoproudá technologie;přesná;;Uzemnění;Uzemnění sloupu;;;Technický list výrobce;;
+Zemnič;2.3.h Vnější uzemnění;Vnější uzemnění;Zemnič;;Silnoproudá technologie;Silnoproudá technologie;návrh;;Zemnič;Zemnící pásek FeZn;;;Technický list výrobce;;
+Rozvaděč;1.3 Silnoproudá technologie;Silnoproudá technologie;Rozvaděč;;Silnoproudá technologie;Silnoproudá technologie;přesná;743E21;Rozvaděč;Elektrický rozvaděč;Nesnadno hořlavý, krytí IP44;Celoplastový kompaktní pilíř s rozpojovací skříní s odnímatelnými dveřmi, pro připojení vodičů do 240 mm²;Technický list výrobce;;
+Chránička;2.1.d Mosty, propustky, zdi;Římsa;Chránička;;2.1.d Mosty, propustky, zdi;Mosty, propustky, zdi;přesná;702212;Chránička;Korugovaná chránička DN110;S vrapovaným vnějším povrchem;Dvouvrstvá trubka, vnitřní vrstva je hladká;Technický list výrobce;;
