@@ -212,13 +212,10 @@
   function zapisList(wb, nazevListu, bloky, prepsat) {
     const exist = wb.getWorksheet(nazevListu);
     if (exist) { if (!prepsat) throw new Error(`List ${nazevListu} už v souboru je. Zaškrtni „Přepsat existující list“.`); wb.removeWorksheet(exist.id); }
-    const vzor = wb.worksheets[0];
     const ws = wb.addWorksheet(nazevListu);
-    const sirky = { 2: 36.7, 3: 14.4, 4: 25, 5: 40, 6: 15.7, 7: 38.7, 8: 22.6, 9: 12, 10: 15.9, 11: 12, 12: 12 };
-    for (let c = 1; c <= 20; c++) {
-      const w = vzor ? vzor.getColumn(c).width : null;
-      if (w || sirky[c]) ws.getColumn(c).width = w || sirky[c];
-    }
+    // šířky sloupců podle vzoru (Datový standard final)
+    const sirky = { 2: 36.7, 3: 14.4, 4: 25, 5: 60, 6: 17, 7: 38.7, 8: 22.6, 9: 12, 10: 16, 11: 12, 12: 12 };
+    for (const [c, w] of Object.entries(sirky)) ws.getColumn(+c).width = w;
     const tucne = { name: 'Calibri', size: 11, bold: true }, okraj = { left: { style: 'medium' } };
     let r = 2;
     for (const b of bloky) {
@@ -260,6 +257,52 @@
     return { projekt, prvky };
   }
 
-  root.NI = { norm, prazdne, nactiDSS, najdi, sestav, zapisList, textKontroly, nactiVstup, infoZVykresu,
+  // ---------------------------------------------------------------- čtení výkresu Claudem
+  function zadaniVykresu(mapovani, popisObrazku) {
+    const druhy = mapovani.filter(m => !prazdne(m.Prvek)).map(m => `- ${m.Prvek} (${m['Typ elementu DSŽS']}${m['Stavební výrobek'] ? ', ' + m['Stavební výrobek'] : ''})`).join('\n');
+    return `Jsi projektant elektro (přeložky vedení VN/NN pro distributora) a připravuješ podklady pro negrafické informace 3D modelu podle Datového standardu železničních staveb.
+
+Na obrázcích je jeden výkres jednoho stavebního objektu (SO). ${popisObrazku}
+
+Úkol:
+1. Z rohového razítka přečti: označení objektu (řada / úsek / řazení, např. SO191 35 01 → "SO1913501"), název objektu, stupeň dokumentace, měřítko, katastrální území a číslo/název přílohy.
+2. Z legendy zjisti, čím se na výkresu kreslí nový stav, demontáž a stávající stav (barvy, typy čar, značky).
+3. Na výkresu najdi všechny prvky, které patří k TOMUTO SO (popisky SO s jeho číslem, barva/čára dle legendy). Prvky jiných SO ignoruj.
+4. Spočítej je a rozliš fázi: "Trvalý stav" (nově budované), "Demolice" (demontáž), "Provizorní stav".
+5. Délky liniových prvků (vodiče, kabely) odhadni z měřítka výkresu jen tehdy, když to jde rozumně; u vodičů venkovního vedení vynásob délku trasy počtem vodičů. Když délku neznáš, nech ji prázdnou.
+6. Kde si nejsi jistý (typ prvku, počet, kabel vs. venkovní vedení), napiš to do poznámky slovy "OVĚŘIT – …".
+
+Používej JEN tyto druhy prvků (pole "Prvek" musí být přesně jeden z názvů):
+${druhy}
+Co nejde zařadit, dej do "nezarazeno".
+
+Odpověz POUZE jedním JSON objektem v tomto tvaru:
+{"razitko":{"SO":"SO1913501","nazev_objektu":"...","stupen":"DPS","meritko":"1:1000","katastr":"...","priloha":"..."},
+ "legenda":"krátce, čím je kreslen nový stav a demontáž",
+ "prvky":[{"Prvek":"Sloup","Označení / popis":"...","Počet":2,"Délka":null,"Fáze":"Trvalý stav","Poznámka / zdroj":"..."}],
+ "nezarazeno":["..."],
+ "shrnuti":"2–3 věty, co přeložka dělá"}`;
+  }
+
+  function prevezmiOdpoved(o, mapovani) {
+    if (!o || typeof o !== 'object' || !Array.isArray(o.prvky)) throw new Error('Odpověď nemá seznam prvků.');
+    const druhy = new Map(mapovani.filter(m => !prazdne(m.Prvek)).map(m => [norm(m.Prvek), m.Prvek]));
+    const prvky = [], navic = [];
+    for (const p of o.prvky) {
+      const d = druhy.get(norm(p && p.Prvek));
+      if (!d) { navic.push(String(p && p.Prvek || '?') + (p && p['Označení / popis'] ? ' – ' + p['Označení / popis'] : '')); continue; }
+      const f = FAZE.find(x => norm(x) === norm(p['Fáze'])) || '';
+      const num = v => (v === null || v === undefined || v === '' || isNaN(Number(v))) ? '' : String(Number(v));
+      prvky.push({ 'Prvek': d, 'Označení / popis': String(p['Označení / popis'] ?? ''), 'Počet': num(p['Počet']), 'Délka': num(p['Délka']),
+        'Fáze': f, 'Poznámka / zdroj': 'Claude z výkresu' + (p['Poznámka / zdroj'] ? ': ' + String(p['Poznámka / zdroj']) : '') });
+    }
+    const r = o.razitko || {}, projekt = {};
+    const i = infoZVykresu(String(r.SO || '').replace(/\s+/g, ''));
+    if (i) Object.assign(projekt, i);
+    return { projekt, prvky, nezarazeno: [...navic, ...(Array.isArray(o.nezarazeno) ? o.nezarazeno.map(String) : [])],
+      razitko: r, legenda: String(o.legenda || ''), shrnuti: String(o.shrnuti || '') };
+  }
+
+  root.NI = { norm, prazdne, nactiDSS, najdi, sestav, zapisList, textKontroly, nactiVstup, infoZVykresu, zadaniVykresu, prevezmiOdpoved,
     MAPOVANI_HLAVICKA, MAPOVANI_VYCHOZI, PROJEKT_VYCHOZI, PRVKY_SLOUPCE, PRVKY_UKAZKA, FAZE };
 })(typeof window !== 'undefined' ? window : globalThis);

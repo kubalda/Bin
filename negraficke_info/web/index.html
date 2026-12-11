@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Negrafické informace DSŽS</title>
-<meta name="claude:search" content="Nástroj, který z Datového standardu železničních staveb a soupisu prvků jednoho stavebního objektu vyplní tabulky negrafických informací pro 3D model a vloží je jako nový list do Excelu. Uživatel nahraje soubory, upraví údaje projektu a seznam prvků (sloupy, konzoly, vodiče, kabely) a stáhne výsledek s kontrolou. Vzhled připomíná rohové razítko technického výkresu.">
+<meta name="claude:search" content="Nástroj, který z výkresu jednoho stavebního objektu a Datového standardu železničních staveb vyplní tabulky negrafických informací pro 3D model a uloží je do Excelu. Uživatel nahraje výkres, nechá Clauda vyčíst prvky (sloupy, konzoly, vodiče, kabely), zkontroluje soupis a stáhne výsledek s kontrolou. Vzhled připomíná rohové razítko technického výkresu.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -56,6 +56,9 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 .blk table{margin:4px 0 14px;font-size:14px}.blk td{padding:5px 8px}.blk td:first-child{color:var(--mute);width:45%}
 .note{border-left:3px solid var(--acc);padding:4px 12px;margin:12px 0;color:var(--ink)}
 .out{display:none}.out.on{display:block}
+.vyk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:16px;align-items:stretch}#nahled{width:100%;height:auto;max-height:260px;object-fit:contain;border:1px solid var(--soft);background:#fff;display:none}#nahled.on{display:block}
+.read{border:2px solid var(--rule);margin-top:16px}.read>div{padding:10px 14px;border-top:1px solid var(--soft)}.read>div:first-child{border-top:0}.read small{display:block;color:var(--mute);font-size:13px}
+@media(max-width:700px){.vyk{grid-template-columns:1fr}}
 @media(max-width:820px){.top .wrap{grid-template-columns:1fr}}
 @media(max-width:600px){.stamp{grid-template-columns:repeat(2,minmax(0,1fr))}.stamp div:nth-child(3){border-left:0}.stamp div:nth-child(n+3){border-top:1px solid var(--rule)}.msgs li{grid-template-columns:1fr}}
 </style>
@@ -63,7 +66,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 <body>
 <header class="band top"><div class="wrap">
   <div><h1>Negrafické informace pro 3D model</h1>
-  <p class="lead">Z Datového standardu železničních staveb a soupisu prvků jednoho SO vyplní tabulky negrafických informací a vloží je jako nový list do souboru Datový standard final.</p></div>
+  <p class="lead">Nahraj výkres SO. Claude z něj vyčte prvky, stránka k nim podle Datového standardu železničních staveb (02) doplní negrafické informace a připraví Excel ve tvaru vzorového souboru.</p></div>
   <div class="stamp" aria-label="Aktuální objekt">
     <div><small>Objekt</small><b id="sSO">–</b></div><div><small>List</small><b id="sList">–</b></div>
     <div><small>Stupeň</small><b id="sFaze">–</b></div><div><small>Řádků prvků</small><b id="sPrvku">0</b></div>
@@ -71,14 +74,16 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 </div></header>
 
 <section class="band"><div class="wrap">
-  <h2>Podklady</h2>
-  <p class="hint">Soubory se zpracují jen v tomto prohlížeči, nikam se neodesílají. DSŽS si stránka zapamatuje, příště ho už nahrávat nemusíš.</p>
-  <div class="drops">
-    <label class="drop"><b>02 Datový standard železničních staveb</b><span class="st" id="stDss">Nahraj .xlsx (povinné)</span><input type="file" id="fDss" accept=".xlsx"></label>
-    <label class="drop"><b>Datový standard final</b><span class="st" id="stCil">Nahraj .xlsx – nový list se přidá k ostatním. Bez něj vznikne soubor jen s tímto SO.</span><input type="file" id="fCil" accept=".xlsx"></label>
-    <label class="drop"><b>Výkres SO</b><span class="st" id="stVyk">Z názvu výkresu (např. SO1913501_D12_001.pdf) se doplní SO a název listu.</span><input type="file" id="fVyk"></label>
-    <label class="drop"><b>Vstupní soupis (volitelné)</b><span class="st" id="stVst">Soubor vstup_SO….xlsx z Python verze – načte listy Projekt a Prvky.</span><input type="file" id="fVst" accept=".xlsx"></label>
+  <h2>Výkres SO</h2>
+  <p class="hint">Nahraj výkres jednoho SO (PDF nebo obrázek). Claude z něj přečte razítko, legendu a prvky přeložky a vyplní soupis níže. Výsledek vždy zkontroluj – co si Claude není jistý, označí „OVĚŘIT“.</p>
+  <div class="vyk">
+    <label class="drop" id="dVyk"><b>Výkres SO</b><span class="st" id="stVyk">Přetáhni sem PDF, PNG nebo JPG (např. SO1913501_D12_001.pdf).</span><input type="file" id="fVyk" accept=".pdf,image/png,image/jpeg,image/webp"></label>
+    <canvas id="nahled" aria-label="Náhled výkresu"></canvas>
   </div>
+  <div class="row"><button class="main" id="cti" disabled>Přečíst výkres a vyplnit prvky</button><button id="stop" hidden>Zastavit</button><span class="st" id="stCti"></span></div>
+  <div id="cteni"></div>
+  <p class="st" id="stDss">Zdroj dat: načítám DSŽS…</p>
+  <label class="st">Jiná verze DSŽS (.xlsx): <input type="file" id="fDss" accept=".xlsx"></label>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -101,9 +106,9 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 
 <section class="band"><div class="wrap">
   <h2>Výsledek</h2>
-  <div class="row"><button class="main" id="gen" disabled>Vyplnit negrafické informace</button>
-    <label><input type="checkbox" id="prepsat" checked> Přepsat existující list stejného SO</label></div>
-  <p class="st" id="stGen">Nejdřív nahraj DSŽS.</p>
+  <p class="hint">Vznikne nový soubor s jedním listem pro toto SO ve stejném tvaru jako vzorový „Datový standard final“.</p>
+  <div class="row"><button class="main" id="gen" disabled>Vyplnit negrafické informace</button></div>
+  <p class="st" id="stGen">Načítám DSŽS…</p>
   <div class="out" id="out">
     <div class="figs"><div><small>Tabulek prvků</small><div class="big" id="fTab">0</div></div><div><small class="CHYBA">Chyby</small><div class="big" id="fCh">0</div></div>
       <div><small class="OVĚŘIT">K ověření</small><div class="big" id="fOv">0</div></div><div><small class="DOPLNIT">Doplnit</small><div class="big" id="fDo">0</div></div></div>
@@ -117,6 +122,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:600;min-height:44px;d
 </div></section>
 
 <script src="exceljs.min.js"></script>
+<script src="pdf.min.js"></script>
 <script src="core.js"></script>
 <script>
 {
@@ -125,7 +131,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const ulozit = (k, v) => { try { localStorage.setItem('ni.' + k, JSON.stringify(v)); } catch (e) {} };
 const nacist = (k, d) => { try { const v = localStorage.getItem('ni.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 
-let dss = nacist('dss', null), cilBuf = null, cilNazev = '', vysledek = null, filtr = null;
+let dss = nacist('dss', null), vysledek = null, filtr = null;
 let projekt = nacist('projekt', Object.fromEntries(NI.PROJEKT_VYCHOZI));
 let prvky = nacist('prvky', NI.PRVKY_UKAZKA.map(r => ({...r})));
 let mapovani = nacist('mapovani', NI.MAPOVANI_VYCHOZI.map(r => ({...r})));
@@ -174,32 +180,101 @@ $('resetMap').onclick = () => { mapovani = NI.MAPOVANI_VYCHOZI.map(r => ({...r})
 const stav = (el, t, cls) => { el.textContent = t; el.className = 'st' + (cls ? ' ' + cls : ''); };
 async function cti(file) { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); return wb; }
 function dssStav() {
-  if (dss) stav($('stDss'), `Načteno: ${dss.nazev} – ${dss.tridy.length} tříd elementů, ${Object.keys(dss.skupiny).length} skupin vlastností`, 'ok');
+  if (dss) stav($('stDss'), `Zdroj dat: ${dss.nazev} – ${dss.tridy.length} tříd elementů, ${Object.keys(dss.skupiny).length} skupin vlastností.`);
   $('gen').disabled = !dss; if (dss) stav($('stGen'), 'Připraveno.');
 }
+fetch('dss.json').then(r => r.json()).then(d => { if (!dss) { dss = d; } dssStav(); }).catch(() => stav($('stDss'), 'Vestavěný DSŽS se nenačetl – nahraj ho níže.', 'err'));
 $('fDss').onchange = async e => {
   const f = e.target.files[0]; if (!f) return; stav($('stDss'), 'Načítám…');
   try { dss = { ...NI.nactiDSS(await cti(f)), nazev: f.name }; ulozit('dss', dss); dssStav(); }
   catch (err) { stav($('stDss'), 'Nejde načíst: ' + err.message, 'err'); }
 };
-$('fCil').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return; stav($('stCil'), 'Načítám…');
-  try { const wb = await cti(f); cilBuf = await f.arrayBuffer(); cilNazev = f.name;
-    stav($('stCil'), `Načteno: ${f.name} – listy ${wb.worksheets.map(w => w.name).join(', ')}`, 'ok'); }
-  catch (err) { cilBuf = null; stav($('stCil'), 'Nejde načíst: ' + err.message, 'err'); }
+
+// ---- výkres: vykreslení a výřezy pro Clauda
+let platno = null, sample = null, ctl = null;
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+async function vykresli(file) {
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const page = await pdf.getPage(1), v0 = page.getViewport({ scale: 1 });
+    const sc = Math.min(6000 / v0.width, 4000 / v0.height), v = page.getViewport({ scale: sc });
+    c.width = Math.round(v.width); c.height = Math.round(v.height);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: x, viewport: v }).promise;
+    if (pdf.numPages > 1) stav($('stCti'), `PDF má ${pdf.numPages} stran – čtu jen první.`);
+  } else {
+    const img = await createImageBitmap(file), sc = Math.min(1, 6000 / img.width);
+    c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); x.drawImage(img, 0, 0, c.width, c.height);
+  }
+  return c;
+}
+function vyrez(src, sx, sy, sw, sh) {
+  const k = Math.min(1, Math.sqrt(1.6e6 / (sw * sh))), c = document.createElement('canvas');
+  c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+}
+async function obrazky(src, max) {
+  const W = src.width, H = src.height, out = [await vyrez(src, 0, 0, W, H), await vyrez(src, W * 0.68, H * 0.5, W * 0.32, H * 0.5)];
+  const [sl, rd] = max >= 8 ? [3, 2] : max >= 4 ? [2, 1] : [0, 0], p = 0.08;
+  for (let r = 0; r < rd; r++) for (let s = 0; s < sl; s++) {
+    const w = W / sl, h = H / rd, x0 = Math.max(0, s * w - w * p), y0 = Math.max(0, r * h - h * p);
+    out.push(await vyrez(src, x0, y0, Math.min(W - x0, w * (1 + 2 * p)), Math.min(H - y0, h * (1 + 2 * p))));
+  }
+  const popis = `Obrázek 1 je celý výkres zmenšený. Obrázek 2 je výřez pravého dolního rohu (razítko, případně legenda).`
+    + (sl ? ` Obrázky 3–${2 + sl * rd} jsou výřezy výkresu ve vyšším rozlišení v mřížce ${sl}×${rd} (po řádcích zleva doprava, shora dolů) s malým překryvem – prvek v překryvu nepočítej dvakrát.` : '');
+  return { obr: out, popis };
+}
+$('fVyk').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; stav($('stVyk'), 'Načítám výkres…'); $('cteni').innerHTML = '';
+  try {
+    platno = await vykresli(f);
+    const n = $('nahled'); n.width = 900; n.height = Math.round(900 * platno.height / platno.width);
+    n.getContext('2d').drawImage(platno, 0, 0, n.width, n.height); n.classList.add('on');
+    const i = NI.infoZVykresu(f.name);
+    if (i) { Object.assign(projekt, i); ulozit('projekt', projekt); kresliProjekt(); stamp(); }
+    stav($('stVyk'), `${f.name} – ${platno.width}×${platno.height} px` + (i ? `, z názvu: ${i['PS/SO/IO']}` : ''), 'ok');
+    $('cti').disabled = !sample;
+    if (!sample) stav($('stCti'), 'Čtení výkresu Claudem tady není k dispozici (funguje na claude.ai). Prvky můžeš vyplnit ručně.', 'err');
+  } catch (err) { platno = null; stav($('stVyk'), 'Výkres nejde načíst: ' + (err.message || err), 'err'); }
 };
-$('fVyk').onchange = e => {
-  const f = e.target.files[0]; if (!f) return; const i = NI.infoZVykresu(f.name);
-  if (!i) return stav($('stVyk'), `V názvu „${f.name}“ jsem nenašel číslo SO (SOxxxxxxx).`, 'err');
-  Object.assign(projekt, i); ulozit('projekt', projekt); kresliProjekt(); stamp();
-  stav($('stVyk'), `${f.name}: doplněno ${i['PS/SO/IO']}, list ${i['Název listu']}, část ${i['Část stavby']}`, 'ok');
+window.claude?.use?.('sample').then(s => { sample = s; if (platno) $('cti').disabled = !s; }).catch(() => {});
+
+function ukazCteni(v) {
+  const r = v.razitko, f = String(r.stupen || ''), fp = String(projekt['Fáze projektu'] || '');
+  $('cteni').innerHTML = `<div class="read">
+    <div><small>Razítko</small>${esc([r.SO, r.nazev_objektu, r.stupen && 'stupeň ' + r.stupen, r.meritko && 'měřítko ' + r.meritko, r.katastr].filter(Boolean).join(' · '))}</div>
+    ${v.shrnuti ? `<div><small>Co přeložka dělá</small>${esc(v.shrnuti)}</div>` : ''}
+    ${v.legenda ? `<div><small>Legenda</small>${esc(v.legenda)}</div>` : ''}
+    <div><small>Do soupisu</small>${v.prvky.length} řádků prvků – zkontroluj je v tabulce Prvky.</div>
+    ${v.nezarazeno.length ? `<div><small class="OVĚŘIT">Nezařazeno (není v mapování)</small>${v.nezarazeno.map(esc).join('<br>')}</div>` : ''}
+    ${f && fp && NI.norm(f) !== NI.norm(fp) ? `<div><small class="OVĚŘIT">Stupeň dokumentace</small>Na razítku je „${esc(f)}“, v projektu je nastaveno „${esc(fp)}“. DSŽS zná DUR, DSP, PDPS a RDS – podle toho se volí třída přesnosti.</div>` : ''}
+  </div>`;
+}
+$('cti').onclick = async () => {
+  if (!platno || !sample) return;
+  const lim = await sample.limits().catch(() => null);
+  if (!lim || !lim.images) return stav($('stCti'), 'Posílání obrázků Claudovi tady není povolené.', 'err');
+  $('cti').disabled = true; $('stop').hidden = false; ctl = new AbortController();
+  stav($('stCti'), 'Připravuji výřezy výkresu…');
+  try {
+    const { obr, popis } = await obrazky(platno, lim.images.maxCount);
+    stav($('stCti'), 'Claude čte výkres… (obvykle 1–2 minuty)');
+    const o = await sample.json(NI.zadaniVykresu(mapovani, popis), { images: obr, modelTier: 'complex', signal: ctl.signal,
+      onText: () => stav($('stCti'), 'Claude píše výsledek…') });
+    const v = NI.prevezmiOdpoved(o, mapovani);
+    if (v.projekt['PS/SO/IO']) { Object.assign(projekt, v.projekt); ulozit('projekt', projekt); kresliProjekt(); }
+    if (v.prvky.length) { prvky = v.prvky; ulozit('prvky', prvky); kresliPrvky(); }
+    ukazCteni(v); stav($('stCti'), `Hotovo – načteno ${v.prvky.length} řádků prvků.`, 'ok');
+  } catch (e) {
+    const t = { cancelled: 'Zastaveno.', not_granted: 'Použití Clauda nebylo povoleno.', rate_limited: 'Příliš mnoho požadavků nebo vyčerpaný limit – zkus to později.',
+      invalid_json: 'Claude nevrátil čitelný výsledek – zkus to znovu.', image_rejected: 'Obrázek výkresu se nepodařilo poslat.' }[e && e.code];
+    stav($('stCti'), t || ('Čtení se nepovedlo: ' + (e && (e.message || e.code) || e)), e && e.code === 'cancelled' ? '' : 'err');
+  } finally { $('cti').disabled = false; $('stop').hidden = true; }
 };
-$('fVst').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  try { const v = NI.nactiVstup(await cti(f)); Object.assign(projekt, v.projekt); prvky = v.prvky.map(p => Object.fromEntries(Object.entries(p).map(([k, x]) => [k, x == null ? '' : String(x)])));
-    ulozit('projekt', projekt); ulozit('prvky', prvky); kresliProjekt(); kresliPrvky(); stav($('stVst'), `Načteno: ${f.name} – ${prvky.length} řádků prvků`, 'ok'); }
-  catch (err) { stav($('stVst'), 'Nejde načíst: ' + err.message, 'err'); }
-};
+$('stop').onclick = () => ctl && ctl.abort();
+['dragover', 'dragleave', 'drop'].forEach(t => $('dVyk').addEventListener(t, e => $('dVyk').classList.toggle('over', t === 'dragover')));
 
 function kresliVysledek() {
   const { bloky, zpravy } = vysledek, pocet = u => zpravy.filter(z => z.u === u).length;
@@ -220,13 +295,13 @@ $('gen').onclick = async () => {
     stav($('stGen'), 'Počítám…');
     vysledek = NI.sestav(prvky, projekt, mapovani, dss);
     if (!vysledek.nazevListu) throw new Error('V projektu chybí „Název listu“ (např. SO191-35-01).');
-    const wb = cilBuf ? await (async () => { const w = new ExcelJS.Workbook(); await w.xlsx.load(cilBuf.slice(0)); return w; })() : new ExcelJS.Workbook();
-    NI.zapisList(wb, vysledek.nazevListu, vysledek.bloky, $('prepsat').checked);
+    const wb = new ExcelJS.Workbook();
+    NI.zapisList(wb, vysledek.nazevListu, vysledek.bloky, true);
     vysledek.xlsx = await wb.xlsx.writeBuffer();
     vysledek.txt = NI.textKontroly(vysledek.nazevListu, vysledek.bloky, vysledek.zpravy);
-    vysledek.soubor = (cilNazev ? cilNazev.replace(/\.xlsx$/i, '') : 'Datovy_standard') + `_${vysledek.nazevListu}.xlsx`;
+    vysledek.soubor = `Datovy_standard_${vysledek.nazevListu}.xlsx`;
     $('out').classList.add('on'); kresliVysledek(); stav($('stDl'), '');
-    stav($('stGen'), `Hotovo: list ${vysledek.nazevListu}${cilBuf ? ' přidán do ' + cilNazev : ' v novém souboru'}.`, 'ok');
+    stav($('stGen'), `Hotovo: soubor ${vysledek.soubor} s listem ${vysledek.nazevListu}.`, 'ok');
   } catch (err) { stav($('stGen'), err.message, 'err'); }
 };
 
@@ -239,7 +314,7 @@ async function stahni(nazev, data) {
 $('dlX').onclick = () => vysledek && stahni(vysledek.soubor, new Blob([vysledek.xlsx]));
 $('dlT').onclick = () => vysledek && stahni(vysledek.soubor.replace(/\.xlsx$/, '_kontrola.txt'), vysledek.txt);
 
-kresliProjekt(); kresliPrvky(); kresliMap(); dssStav();
+kresliProjekt(); kresliPrvky(); kresliMap(); if (dss) dssStav();
 }
 </script>
 </body>

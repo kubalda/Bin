@@ -430,9 +430,12 @@ def generuj(args):
     bloky = sestav_bloky(prvky, projekt, mapovani, dss, kontrola)
     kontrola_hodnot(bloky, projekt, kontrola)
 
-    wb = openpyxl.load_workbook(args.cil)
-    vzor = wb.worksheets[0]
-    sirky = {k: v.width for k, v in vzor.column_dimensions.items()}
+    if args.cil:
+        wb = openpyxl.load_workbook(args.cil)
+    else:  # nový soubor ve tvaru vzoru „Datový standard final“
+        wb = openpyxl.Workbook()
+        wb.remove(wb.active)
+    sirky = {"B": 36.7, "C": 14.4, "D": 25, "E": 60, "F": 17, "G": 38.7, "H": 22.6, "I": 12, "J": 16, "K": 12, "L": 12}
     nazev_listu = str(projekt.get("název listu") or "").strip()
     if not nazev_listu:
         sys.exit("Ve vstupu chybí „Název listu“ (např. SO191-35-01).")
@@ -440,7 +443,7 @@ def generuj(args):
         sys.exit(f"List {nazev_listu} už v cílovém souboru je. Použij --prepsat.")
     zapis_list(wb, nazev_listu, bloky, sirky)
 
-    vystup = Path(args.vystup or ZDE / "vystup" / f"Datovy_standard_final_{nazev_listu}.xlsx")
+    vystup = Path(args.vystup or ZDE / "vystup" / f"Datovy_standard_{nazev_listu}.xlsx")
     vystup.parent.mkdir(parents=True, exist_ok=True)
     wb.save(vystup)
 
@@ -470,7 +473,7 @@ def main():
     g = sub.add_parser("generuj", help="vyplní NI a vloží list do Datového standardu final")
     g.add_argument("--vstup", required=True)
     g.add_argument("--dss", default=str(VYCHOZI_DSS))
-    g.add_argument("--cil", default=str(VYCHOZI_CIL))
+    g.add_argument("--cil", help="volitelně: přidat list do existujícího souboru; jinak vznikne nový soubor")
     g.add_argument("--mapovani", default=str(VYCHOZI_MAPOVANI))
     g.add_argument("--vykres")
     g.add_argument("--vystup")
