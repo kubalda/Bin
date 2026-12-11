@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kontrola A ku výkresu</title>
+<style>
+/* Two inputs (výkres, dokumentace) -> editable list of parcels from the drawing -> comparison table. */
+:root {
+  --bg: #eef1f4; --surface: #fff; --fg: #17212b; --muted: #5c6a76; --line: #d4dbe1;
+  --accent: #1f5fa8; --accent-fg: #fff;
+  --ok: #1d7a4c; --ok-bg: #e2f3ea; --bad: #b3261e; --bad-bg: #fbe6e4; --warn: #8a5a00; --warn-bg: #fdf1d8;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10171d; --surface: #18222b; --fg: #e6ecf1; --muted: #94a3af; --line: #2a3742;
+    --accent: #6aa5ea; --accent-fg: #0b1520;
+    --ok: #6fd3a0; --ok-bg: #143224; --bad: #ff8a80; --bad-bg: #3a1a18; --warn: #f2c15c; --warn-bg: #3a2c10;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--font); }
+main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 26px; margin: 0 0 4px; }
+.lead { color: var(--muted); margin: 0 0 24px; max-width: 70ch; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.card h2 { font-size: 17px; margin: 0 0 4px; }
+.card p.hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+.drop { border: 2px dashed var(--line); border-radius: 8px; padding: 18px; text-align: center; cursor: pointer; color: var(--muted); }
+.drop.over { border-color: var(--accent); color: var(--fg); }
+.drop input { display: none; }
+.files { list-style: none; padding: 0; margin: 10px 0 0; font-size: 13px; }
+.files li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.files li span.st { color: var(--muted); white-space: nowrap; }
+.files li span.st.err { color: var(--bad); }
+textarea { width: 100%; min-height: 140px; font: 13px/1.4 var(--mono); padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); resize: vertical; }
+label.opt { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 8px 0; color: var(--muted); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+details { margin-top: 10px; font-size: 13px; }
+details pre { max-height: 220px; overflow: auto; white-space: pre-wrap; background: var(--bg); padding: 8px; border-radius: 6px; font: 12px/1.4 var(--mono); }
+#results { margin-top: 16px; }
+.summary { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.pill { padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+td.p { font-family: var(--mono); white-space: nowrap; }
+td.s { white-space: nowrap; font-weight: 600; }
+td.s.ok { color: var(--ok); } td.s.bad { color: var(--bad); }
+td.ctx { color: var(--muted); font-size: 13px; }
+td.ctx mark { background: var(--warn-bg); color: var(--fg); padding: 0 2px; border-radius: 2px; }
+h3 { font-size: 15px; margin: 20px 0 6px; }
+.extra { font: 13px/1.6 var(--mono); color: var(--muted); }
+.status { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kontrola A ku výkresu</h1>
+  <p class="lead">Nahrajte výkres trasy kabelu a dokumentaci. Program z výkresu vytáhne čísla pozemků a zkontroluje, jestli je dokumentace všechny obsahuje. Všechno běží jen ve vašem prohlížeči, soubory se nikam neodesílají.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>1. Výkres</h2>
+      <p class="hint">PDF (s textovou vrstvou), DXF, TXT nebo CSV. Lze nahrát více souborů.</p>
+      <label class="drop" id="dropDrawing">Přetáhněte soubory sem nebo klikněte
+        <input type="file" id="fileDrawing" multiple accept=".pdf,.dxf,.txt,.csv">
+      </label>
+      <ul class="files" id="listDrawing"></ul>
+    </section>
+    <section class="card">
+      <h2>2. Dokumentace</h2>
+      <p class="hint">PDF, DOCX, XLSX/XLS, TXT nebo CSV. Lze nahrát více souborů.</p>
+      <label class="drop" id="dropDocs">Přetáhněte soubory sem nebo klikněte
+        <input type="file" id="fileDocs" multiple accept=".pdf,.docx,.xlsx,.xls,.txt,.csv">
+      </label>
+      <ul class="files" id="listDocs"></ul>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>3. Pozemky podle výkresu</h2>
+    <p class="hint">Seznam se vyplní automaticky z výkresu. Zkontrolujte ho: smažte čísla, která nejsou pozemky (kóty, popisky), nebo doplňte chybějící. Jeden pozemek na řádek nebo oddělené čárkou, např. <code>1234/5</code>, <code>567</code>, <code>st. 89</code>.</p>
+    <label class="opt"><input type="checkbox" id="optWhole" checked> Brát z výkresu i čísla bez lomítka (např. 567)</label>
+    <label class="opt"><input type="checkbox" id="optNarrow"> Z výkresu brát jen čísla označená „p.č.“, „parc.“ nebo „st.“</label>
+    <textarea id="parcels" placeholder="Zde se objeví pozemky z výkresu…"></textarea>
+    <div class="row">
+      <button class="primary" id="btnCheck" disabled>Zkontrolovat dokumentaci</button>
+      <button id="btnReextract">Znovu načíst z výkresu</button>
+      <span class="status" id="status"></span>
+    </div>
+    <details><summary>Zobrazit text načtený z výkresu</summary><pre id="rawDrawing"></pre></details>
+    <details><summary>Zobrazit text načtený z dokumentace</summary><pre id="rawDocs"></pre></details>
+  </section>
+
+  <section class="card" id="results" hidden>
+    <h2>Výsledek</h2>
+    <div class="summary" id="summary"></div>
+    <table>
+      <thead><tr><th>Pozemek</th><th>V dokumentaci</th><th>Kde (ukázka textu)</th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <h3>Pozemky v dokumentaci, které ve výkresu nejsou</h3>
+    <p class="hint" style="color:var(--muted);font-size:13px;margin:0 0 6px">Jen pro informaci: čísla s lomítkem nebo označená „p.č.“/„st.“, která se v seznamu z výkresu neobjevila.</p>
+    <div class="extra" id="extra"></div>
+    <div class="row">
+      <button id="btnCsv">Stáhnout výsledek (CSV)</button>
+      <button onclick="window.print()">Vytisknout</button>
+    </div>
+  </section>
+</main>
+
+<script>
+// ---------- state ----------
+const state = { drawing: [], docs: [] }; // [{name, text, status}]
+
+// ---------- library loading (lazy, from CDN) ----------
+const CDN = {
+  pdf: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs',
+  pdfWorker: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs',
+  mammoth: 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js',
+  xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+};
+let pdfjsPromise;
+function loadPdfjs() {
+  if (!pdfjsPromise) pdfjsPromise = import(CDN.pdf).then(m => { m.GlobalWorkerOptions.workerSrc = CDN.pdfWorker; return m; });
+  return pdfjsPromise;
+}
+const scriptPromises = {};
+function loadScript(url) {
+  if (!scriptPromises[url]) scriptPromises[url] = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = url; s.onload = res; s.onerror = () => rej(new Error('Nepodařilo se načíst knihovnu')); document.head.appendChild(s);
+  });
+  return scriptPromises[url];
+}
+
+// ---------- text extraction ----------
+const ext = name => name.toLowerCase().split('.').pop();
+
+async function readText(file) {
+  const buf = await file.arrayBuffer();
+  for (const enc of ['utf-8', 'windows-1250']) {
+    try { return new TextDecoder(enc, { fatal: true }).decode(buf); } catch (e) {}
+  }
+  return new TextDecoder('utf-8').decode(buf);
+}
+
+async function pdfText(file) {
+  const pdfjs = await loadPdfjs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const pages = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const tc = await (await doc.getPage(i)).getTextContent();
+    // Each text item on its own line so separate labels in a drawing do not merge into one number.
+    pages.push(tc.items.map(it => it.str + (it.hasEOL ? '\n' : ' ')).join('').replace(/ +\n/g, '\n'));
+  }
+  return pages.join('\n');
+}
+
+async function docxText(file) {
+  await loadScript(CDN.mammoth);
+  const r = await window.mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+  return r.value;
+}
+
+async function xlsxText(file) {
+  await loadScript(CDN.xlsx);
+  const wb = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  return wb.SheetNames.map(n => window.XLSX.utils.sheet_to_csv(wb.Sheets[n], { FS: '\t' })).join('\n');
+}
+
+// DXF: collect text of TEXT / MTEXT / ATTRIB / ATTDEF entities (group codes 1 and 3).
+async function dxfText(file) {
+  const lines = (await readText(file)).split(/\r?\n/);
+  const out = [];
+  let entity = '', cur = [];
+  const flush = () => { if (cur.length) out.push(cleanMtext(cur.join(''))); cur = []; };
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const code = lines[i].trim(), val = lines[i + 1];
+    if (code === '0') { flush(); entity = val.trim(); continue; }
+    if (/^(TEXT|MTEXT|ATTRIB|ATTDEF)$/.test(entity) && (code === '1' || code === '3')) cur.push(val);
+  }
+  flush();
+  return out.join('\n');
+}
+function cleanMtext(s) {
+  return s
+    .replace(/\\P/g, '\n')
+    .replace(/\\[ACcFfHQTWp][^;]*;/g, '')
+    .replace(/\\[LlOoKk]/g, '')
+    .replace(/\\S([^;]*);/g, '$1')
+    .replace(/[{}]/g, '')
+    .replace(/%%[cdp]/gi, '');
+}
+
+async function extractText(file) {
+  switch (ext(file.name)) {
+    case 'pdf': return pdfText(file);
+    case 'docx': return docxText(file);
+    case 'xlsx': case 'xls': return xlsxText(file);
+    case 'dxf': return dxfText(file);
+    case 'doc': throw new Error('Starý formát .doc neumím, uložte ho jako .docx nebo PDF');
+    default: return readText(file);
+  }
+}
+
+// ---------- parcel numbers ----------
+// Parcel: optional "st." prefix, main number, optional "/subnumber". Normalised form: "123/4" or "st. 123/4".
+const PREFIX = String.raw`(?:p\.\s*č\.|parc\.\s*(?:č\.)?|pozemek|pozemku|pozemky|pozemků|KN|PK)\s*`;
+const ST = String.raw`st\.\s*(?:p\.\s*)?(?:č\.\s*)?`;
+const NUM = String.raw`(\d{1,5})(?:\s*\/\s*(\d{1,4}))?`;
+
+function normalize(raw) {
+  const s = raw.trim().replace(/\s+/g, ' ');
+  if (!s) return null;
+  const m = s.match(new RegExp(String.raw`^(?:${PREFIX})?(${ST})?${NUM}$`, 'i'));
+  if (!m) return null;
+  return (m[1] ? 'st. ' : '') + m[2] + (m[3] ? '/' + m[3] : '');
+}
+
+function parcelSort(a, b) {
+  const pa = a.replace('st. ', '').split('/').map(Number), pb = b.replace('st. ', '').split('/').map(Number);
+  return (a.startsWith('st.') - b.startsWith('st.')) || (pa[0] - pb[0]) || ((pa[1] || 0) - (pb[1] || 0));
+}
+
+// Pull candidate parcels out of free text.
+//   wide: every number (with or without slash) counts; narrow: only those with a slash, or after p.č./parc./st.
+function findParcels(text, { wide = true, onlyMarked = false } = {}) {
+  const found = new Set();
+  const re = new RegExp(String.raw`(?<![\d\w.,/])(${PREFIX})?(${ST})?${NUM}(?![\d\w/]|[.,]\d)`, 'giu');
+  for (const m of text.matchAll(re)) {
+    const marked = !!(m[1] || m[2]);
+    const hasSlash = !!m[4];
+    if (onlyMarked && !marked) continue;
+    if (!wide && !marked && !hasSlash) continue;
+    // Skip obvious dates like 12/2024 or 1/24 used as month/year.
+    if (hasSlash && !marked && /^(19|20)\d\d$/.test(m[4])) continue;
+    found.add((m[2] ? 'st. ' : '') + m[3] + (hasSlash ? '/' + m[4] : ''));
+  }
+  return [...found];
+}
+
+// Regex that finds one specific parcel inside documentation text.
+function parcelRegex(p) {
+  const st = p.startsWith('st. ');
+  const [a, b] = p.replace('st. ', '').split('/');
+  const body = b ? `${a}\\s*\\/\\s*${b}` : `${a}(?!\\s*\\/\\s*\\d)`;
+  const lead = st ? ST : String.raw`(?<!st\.\s*(?:p\.\s*)?(?:č\.\s*)?)`;
+  return new RegExp(String.raw`(?<![\d\w.,/])${lead}${body}(?![\d\w/]|[.,]\d)`, 'giu');
+}
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function setupDrop(dropId, inputId, key) {
+  const drop = $(dropId), input = $(inputId);
+  input.addEventListener('change', () => { addFiles(key, input.files); input.value = ''; });
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles(key, e.dataTransfer.files); });
+}
+
+async function addFiles(key, fileList) {
+  for (const f of fileList) {
+    const entry = { name: f.name, text: '', status: 'načítám…' };
+    state[key].push(entry);
+    renderFiles(key);
+    try {
+      entry.text = await extractText(f);
+      const n = entry.text.trim().length;
+      entry.status = n ? `${n.toLocaleString('cs')} znaků` : 'žádný text (sken? viz níže)';
+      entry.error = !n;
+    } catch (e) {
+      entry.status = 'chyba: ' + e.message; entry.error = true;
+    }
+    renderFiles(key);
+    if (key === 'drawing') fillParcelsFromDrawing();
+    updateRaw();
+  }
+}
+
+function renderFiles(key) {
+  const ul = $(key === 'drawing' ? 'listDrawing' : 'listDocs');
+  ul.innerHTML = state[key].map((f, i) =>
+    `<li><span>${esc(f.name)}</span><span class="st${f.error ? ' err' : ''}">${esc(f.status)} · <a href="#" data-k="${key}" data-i="${i}">odebrat</a></span></li>`).join('');
+  ul.querySelectorAll('a').forEach(a => a.onclick = e => {
+    e.preventDefault(); state[a.dataset.k].splice(+a.dataset.i, 1); renderFiles(a.dataset.k);
+    if (a.dataset.k === 'drawing') fillParcelsFromDrawing(); updateRaw();
+  });
+  updateButtons();
+}
+
+function fillParcelsFromDrawing() {
+  const text = state.drawing.map(f => f.text).join('\n');
+  const list = findParcels(text, { wide: $('optWhole').checked, onlyMarked: $('optNarrow').checked }).sort(parcelSort);
+  $('parcels').value = list.join('\n');
+  $('status').textContent = list.length ? `Z výkresu načteno ${list.length} čísel.` : (text.trim() ? 'Ve výkresu jsem nenašel žádná čísla pozemků.' : '');
+  updateButtons();
+}
+
+function updateRaw() {
+  const show = key => state[key].map(f => `===== ${f.name} =====\n${f.text}`).join('\n\n').slice(0, 200000);
+  $('rawDrawing').textContent = show('drawing');
+  $('rawDocs').textContent = show('docs');
+}
+
+function readParcelList() {
+  const items = $('parcels').value.split(/[\n,;]+/).map(normalize).filter(Boolean);
+  return [...new Set(items)].sort(parcelSort);
+}
+
+function updateButtons() {
+  $('btnCheck').disabled = !(state.docs.some(f => f.text) && $('parcels').value.trim());
+}
+
+let lastResult = [];
+function check() {
+  const parcels = readParcelList();
+  const docs = state.docs.filter(f => f.text);
+  lastResult = parcels.map(p => {
+    for (const f of docs) {
+      const re = parcelRegex(p);
+      const m = re.exec(f.text);
+      if (m) {
+        const from = Math.max(0, m.index - 60), to = Math.min(f.text.length, m.index + m[0].length + 60);
+        const clean = t => t.replace(/\s+/g, ' ');
+        const before = clean(f.text.slice(from, m.index)), hit = clean(m[0]), after = clean(f.text.slice(m.index + m[0].length, to));
+        return { parcel: p, found: true, file: f.name, before, hit, after, ctx: before + hit + after };
+      }
+    }
+    return { parcel: p, found: false };
+  });
+
+  const missing = lastResult.filter(r => !r.found);
+  const okCount = lastResult.length - missing.length;
+  $('summary').innerHTML =
+    (missing.length
+      ? `<span class="pill bad">Chybí v dokumentaci: ${missing.length}</span>`
+      : `<span class="pill ok">Všechny pozemky z výkresu jsou v dokumentaci</span>`) +
+    `<span class="pill ok">Nalezeno: ${okCount} z ${lastResult.length}</span>`;
+
+  // Missing first, then found.
+  const rows = [...missing, ...lastResult.filter(r => r.found)];
+  $('tbody').innerHTML = rows.map(r => {
+    if (!r.found) return `<tr><td class="p">${esc(r.parcel)}</td><td class="s bad">✗ chybí</td><td class="ctx"></td></tr>`;
+    const ctx = `${esc(r.before)}<mark>${esc(r.hit)}</mark>${esc(r.after)}`;
+    return `<tr><td class="p">${esc(r.parcel)}</td><td class="s ok">✓ ano</td><td class="ctx">…${ctx}… <br><small>${esc(r.file)}</small></td></tr>`;
+  }).join('');
+
+  const inDrawing = new Set(parcels);
+  const extra = findParcels(docs.map(f => f.text).join('\n'), { wide: false }).filter(p => !inDrawing.has(p)).sort(parcelSort);
+  $('extra').textContent = extra.length ? extra.join(', ') : '—';
+
+  $('results').hidden = false;
+  $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function downloadCsv() {
+  const lines = [['Pozemek', 'V dokumentaci', 'Soubor', 'Kontext']]
+    .concat(lastResult.map(r => [r.parcel, r.found ? 'ano' : 'CHYBÍ', r.file || '', r.ctx || '']));
+  const csv = '﻿' + lines.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'kontrola_pozemku.csv'; a.click();
+}
+
+setupDrop('dropDrawing', 'fileDrawing', 'drawing');
+setupDrop('dropDocs', 'fileDocs', 'docs');
+$('optWhole').onchange = $('optNarrow').onchange = $('btnReextract').onclick = fillParcelsFromDrawing;
+$('parcels').oninput = updateButtons;
+$('btnCheck').onclick = check;
+$('btnCsv').onclick = downloadCsv;
+</script>
+</body>
+</html>
