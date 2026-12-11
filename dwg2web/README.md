@@ -143,3 +143,14 @@ python dwg2web.py test_3d.dxf -o vystup/
 
 Python 3.9+, `ezdxf` ≥ 1.1 a `numpy` (chybějící se doinstalují automaticky),
 LibreDWG (`dwg2dxf`, `dwgread`).
+
+## Webová verze (běží v prohlížeči)
+
+`web/` obsahuje stránku, která převádí výkres celý v prohlížeči – bez instalace a bez serveru:
+DWG → DXF dělá LibreDWG zkompilovaná do WebAssembly (`@mlightcad/libredwg-web`),
+3D model staví stejný Python kód (`trasa3d.py`, `dwg2web.py`) v Pyodide.
+
+    python tools/build_web.py VYSTUP      # stáhne libredwg-web a ezdxf, složí stránku do VYSTUP
+
+Výsledek (index.html, worker.js, viewer.html, libredwg-web.js/.wasm, pylib.json) stačí nahrát
+na libovolný statický hosting. Pyodide a numpy se stahují z cdn.jsdelivr.net.

@@ -135,6 +135,15 @@ async function loadGLB() {
     const res = await fetch('data:application/octet-stream;base64,' + b64);
     return res.arrayBuffer();
   }
+  if (!GLB_URL) {
+    // vložený prohlížeč (webová verze): model pošle nadřazená stránka
+    return new Promise((resolve) => {
+      window.addEventListener('message', (e) => {
+        if (e.source === window.parent && e.data && e.data.glb) resolve(e.data.glb);
+      });
+      window.parent.postMessage({ viewer: 'ready' }, '*');
+    });
+  }
   const res = await fetch(GLB_URL);
   if (!res.ok) throw new Error('Nelze načíst ' + GLB_URL + ' (' + res.status + ')');
   return res.arrayBuffer();

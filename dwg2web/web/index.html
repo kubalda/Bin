@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dwg2web – 3D model z výkresu</title>
+<meta name="claude:search" content="Nástroj, do kterého se nahraje výkres DWG nebo DXF a v prohlížeči z něj vznikne 3D model. Z 2D trasy venkovního vedení VN postaví betonové sloupy, konzoly, vodiče s průvěsem, trafostanici, kabel NN, skříň v pilíři a uzemnění; jinak zobrazí 3D geometrii výkresu. Vlevo nahrání a tabulka podpěrných bodů, vpravo otočný 3D prohlížeč s vrstvami.">
+<style>
+/* VOICE: věcný pracovní nástroj projektanta, klidný a přesný.
+   IDEA: rozpiska výkresu – vlevo popisové pole se seznamem prvků, vpravo samotný model.
+   PICTURE: živý 3D prohlížeč přes celou pravou plochu; než přijde výkres, silueta vedení.
+   COLOUR and TYPE: grafit jako prohlížeč, modrá akcentní jako v programu, barvy čel sloupů z katalogu; systémové písmo.
+   LAYOUT: postranní panel 360 px + prohlížeč; pod 820 px nad sebou (nahrání, model, tabulky). */
+:root{color-scheme:dark;--bg:#1f2328;--panel:#262b31;--line:#3a4048;--ink:#e6e8eb;--muted:#9aa3ad;--accent:#4c9aff;--ok:#5fd08a;--err:#ff7b72}
+:root[data-theme=light]{color-scheme:light;--bg:#eef1f4;--panel:#ffffff;--line:#d5dbe1;--ink:#1c2127;--muted:#5d6874;--accent:#1f6fd6;--ok:#16803c;--err:#c62828}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:360px minmax(0,1fr);height:100vh}
+aside{overflow-x:hidden;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:18px 18px 28px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:20px;line-height:1.15;margin:0;font-weight:650}
+h1 small{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:4px}
+h2{font-size:13px;margin:0 0 6px;color:var(--muted);font-weight:600}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:22px 14px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.drop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.drop b{display:block;font-size:16px;margin-bottom:4px}
+.drop span{color:var(--muted);font-size:13px}
+.drop.busy{opacity:.55;pointer-events:none}
+.opts{display:grid;gap:10px}
+label.row{display:flex;gap:8px;align-items:center;font-size:14px;min-height:28px;cursor:pointer}
+select{font:inherit;font-size:15px;width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:40px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.status{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.status.ok{color:var(--ok)}.status.err{color:var(--err);white-space:pre-wrap}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;border:1px solid #0006}
+.tag{font-size:11px;padding:1px 6px;border-radius:9px;background:var(--line);color:var(--ink);white-space:nowrap}
+.tag.new{background:color-mix(in srgb,var(--ok) 30%,transparent)}
+details summary{cursor:pointer;font-size:13px;color:var(--muted);min-height:28px}
+pre{margin:6px 0 0;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-x:auto;max-height:340px;overflow-y:auto;background:var(--bg);padding:8px;border-radius:6px}
+.note{font-size:12px;color:var(--muted)}
+main{position:relative;background:#2a2f36;overflow:hidden}
+main iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#9aa3ad;padding:24px}
+.empty svg{width:min(560px,86%);height:auto;display:block;margin:0 auto 14px}
+.empty p{margin:0;font-size:15px}
+[hidden]{display:none!important}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);height:auto}aside{border-right:0;border-bottom:1px solid var(--line)}main{height:72vh;order:2}aside{order:1}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>3D model z výkresu<small>Nahraj DWG nebo DXF – převod proběhne přímo v prohlížeči, výkres nikam neodchází.</small></h1>
+
+  <div class="drop busy" id="drop" tabindex="0" role="button" aria-label="Vybrat výkres">
+    <b>Přetáhni sem výkres</b>
+    <span>nebo klikni a vyber soubor .dwg / .dxf</span>
+    <input type="file" id="file" accept=".dwg,.dxf" hidden>
+  </div>
+
+  <div>
+    <div class="status" id="status" aria-live="polite">Připravuji převodník …</div>
+    <div class="bar"><i id="pct"></i></div>
+  </div>
+
+  <div class="opts">
+    <div><h2>Co z výkresu udělat</h2>
+      <select id="mode">
+        <option value="auto">Automaticky (trasa vedení, jinak 3D výkres)</option>
+        <option value="trasa">3D model vedení z 2D trasy</option>
+        <option value="model">3D geometrie výkresu</option>
+      </select></div>
+    <div><h2>Výrobce betonových sloupů</h2>
+      <select id="maker">
+        <option value="auto">Podle textu ve výkresu</option>
+        <option value="M">Sloupárna Majdalena</option>
+        <option value="E">ELV Produkt</option>
+      </select></div>
+    <label class="row"><input type="checkbox" id="existing"> Modelovat i stávající podpěrné body</label>
+    <label class="row"><input type="checkbox" id="all"> Všechny části vedení ve výkresu</label>
+  </div>
+
+  <section id="poles" hidden><h2>Podpěrné body</h2><table><thead><tr><th>PB</th><th>Sloup</th><th>Výstroj</th></tr></thead><tbody></tbody></table></section>
+  <section id="spans" hidden><h2>Rozpětí</h2><table><thead><tr><th>Úsek</th><th>Vodič</th><th class="n">Délka</th><th class="n">Průvěs</th></tr></thead><tbody></tbody></table></section>
+
+  <details id="logbox"><summary>Výpis převodu</summary><pre id="log"></pre></details>
+  <p class="note" id="ver">Poprvé se stahuje asi 25 MB (Python, numpy, LibreDWG), pak je prohlížeč má v mezipaměti.</p>
+</aside>
+
+<main id="main">
+  <div class="empty" id="empty">
+    <div>
+      <svg viewBox="0 0 560 200" aria-hidden="true" fill="none" stroke-linecap="round">
+        <path d="M0 176H560" stroke="#3a4048" stroke-width="2"/>
+        <g stroke="#6b7480" stroke-width="5"><path d="M90 176V48"/><path d="M280 176V40"/><path d="M470 176V48"/></g>
+        <g stroke="#8b95a1" stroke-width="3"><path d="M62 52H118"/><path d="M248 44H312"/><path d="M442 52H498"/></g>
+        <g stroke="#4c9aff" stroke-width="1.6" opacity=".9">
+          <path d="M62 56Q171 92 248 48"/><path d="M90 50Q185 84 280 42"/><path d="M118 56Q198 90 312 48"/>
+          <path d="M248 48Q345 92 442 56"/><path d="M280 42Q375 84 470 50"/><path d="M312 48Q405 90 498 56"/>
+        </g>
+        <g fill="#5fd08a"><rect x="84" y="40" width="12" height="5"/></g><g fill="#e05aa8"><rect x="274" y="32" width="12" height="5"/></g><g fill="#3d7bd9"><rect x="464" y="40" width="12" height="5"/></g>
+      </svg>
+      <p>Sem se zobrazí 3D model – otáčení levým tlačítkem, posun pravým, zoom kolečkem.</p>
+    </div>
+  </div>
+</main>
+</div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const FACE = { 'černá': '#222', 'zelená': '#3fae5a', 'červená': '#d93a3a', 'žlutá': '#f0c419', 'modrá': '#3d7bd9', 'růžová': '#e05aa8', 'žlutá/červená': 'linear-gradient(90deg,#f0c419 50%,#d93a3a 50%)' };
+const KIND = { rov_lehka: 'rovinná konzola', rov_tezka: 'rovinná konzola (těžká)', parat: 'Pařát III', bts: 'BTS – trafostanice' };
+const fmt = (n, d = 1) => Number(n).toLocaleString('cs-CZ', { minimumFractionDigits: d, maximumFractionDigits: d });
+const remember = (id, prop) => { const el = $(id); try { const v = localStorage.getItem('dwg2web.' + id); if (v !== null) el[prop] = prop === 'checked' ? v === '1' : v; } catch (e) {} el.addEventListener('change', () => { try { localStorage.setItem('dwg2web.' + id, prop === 'checked' ? (el.checked ? '1' : '0') : el.value); } catch (e) {} }); };
+remember('mode', 'value'); remember('maker', 'value'); remember('existing', 'checked'); remember('all', 'checked');
+
+let ready = false, busy = false, frame = null, logLines = [];
+const status = (t, cls) => { const s = $('status'); s.textContent = t; s.className = 'status' + (cls ? ' ' + cls : ''); };
+const pct = (p) => { $('pct').style.width = p + '%'; };
+const log = (line) => { logLines.push(line); if (logLines.length > 4000) logLines = logLines.slice(-3000); $('log').textContent = logLines.join('\n'); };
+
+const worker = new Worker('worker.js', { type: 'module' });
+worker.onerror = (e) => { status('Převodník se nepodařilo spustit: ' + (e.message || 'chyba skriptu'), 'err'); };
+worker.onmessage = (e) => {
+  const m = e.data;
+  if (m.stage) { status(m.stage); pct(m.pct || 0); }
+  if (m.log !== undefined) log(m.log);
+  if (m.fatal) { status('Převodník se nepodařilo připravit:\n' + m.fatal, 'err'); }
+  if (m.ready) { ready = true; $('drop').classList.remove('busy'); status('Připraveno – nahraj výkres.', 'ok'); pct(100); }
+  if (m.done) finish(m.res, m.glb);
+};
+
+function start(file) {
+  if (!file || !ready || busy) return;
+  if (!/\.(dwg|dxf)$/i.test(file.name)) { status('Podporované jsou jen soubory .dwg a .dxf.', 'err'); return; }
+  busy = true; $('drop').classList.add('busy'); logLines = []; log('Výkres: ' + file.name + ' (' + fmt(file.size / 1024, 0) + ' kB)');
+  status('Převádím ' + file.name + ' …'); pct(15);
+  const t0 = performance.now();
+  file.arrayBuffer().then((buf) => {
+    start.t0 = t0; start.name = file.name;
+    worker.postMessage({ name: file.name, data: buf, mode: $('mode').value, maker: $('maker').value, existing: $('existing').checked, all: $('all').checked }, [buf]);
+  });
+}
+
+function finish(res, glb) {
+  busy = false; $('drop').classList.remove('busy'); pct(100);
+  const s = fmt((performance.now() - start.t0) / 1000);
+  if (res.rc === 0 && glb) {
+    status((res.used === 'trasa' ? '3D model vedení' : '3D model výkresu') + ' je hotový (' + s + ' s).', 'ok');
+    show(glb); report(res.report);
+  } else {
+    status(res.error ? 'Chyba: ' + res.error : 'Z výkresu se nepodařilo vytvořit 3D model – podrobnosti ve výpisu.', 'err');
+    $('logbox').open = true;
+  }
+}
+
+function show(glb) {
+  $('empty').hidden = true;
+  if (frame) frame.remove();
+  frame = document.createElement('iframe');
+  frame.title = '3D model';
+  frame.src = 'viewer.html';
+  const onMsg = (e) => {
+    if (e.source === frame.contentWindow && e.data && e.data.viewer === 'ready') {
+      window.removeEventListener('message', onMsg);
+      frame.contentWindow.postMessage({ glb }, '*', [glb]);
+    }
+  };
+  window.addEventListener('message', onMsg);
+  $('main').appendChild(frame);
+}
+
+function report(r) {
+  const pT = $('poles'), sT = $('spans');
+  if (!r) { pT.hidden = sT.hidden = true; return; }
+  const poles = r.poles.filter((p) => p.new || $('existing').checked);
+  pT.querySelector('tbody').innerHTML = poles.map((p) => {
+    const face = FACE[p.celo_vrcholu] || '#888';
+    const eq = [...((p.konzoly || []).length ? p.konzoly : [KIND[p.kind] || p.kind || '']), p.us ? 'úsekový odpínač' : '', p.ts ? 'TS ' + (p.ts_name || '') : ''].filter(Boolean);
+    return '<tr><td><b>' + esc(p.num) + '</b></td><td style="white-space:nowrap"><span class="dot" style="background:' + face + '" title="čelo ' + esc(p.celo_vrcholu) + '"></span>' + esc(p.oznaceni) + '<br><span class="note">h = ' + fmt(p.hloubka_zalozeni) + ' m</span></td><td>' + esc([...new Set(eq)].join(', ')) + '</td></tr>';
+  }).join('');
+  sT.querySelector('tbody').innerHTML = r.spans.map((s) => '<tr><td style="white-space:nowrap">' + esc(s.a) + ' – ' + esc(s.b) + ' <span class="tag' + (s.new ? ' new' : '') + '">' + (s.new ? 'nové' : 'stáv.') + '</span></td><td style="white-space:nowrap">' + esc(s.cond) + '</td><td class="n">' + fmt(s.length) + ' m</td><td class="n">' + fmt(s.sag, 2) + ' m</td></tr>').join('');
+  pT.hidden = !poles.length; sT.hidden = !r.spans.length;
+}
+
+const drop = $('drop'), input = $('file');
+drop.addEventListener('click', () => input.click());
+drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+input.addEventListener('change', () => { start(input.files[0]); input.value = ''; });
+['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) drop.classList.remove('over'); }));
+document.addEventListener('drop', (e) => start(e.dataTransfer.files[0]));
+}
+</script>
+</body>
+</html>
