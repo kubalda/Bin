@@ -63,6 +63,11 @@ td.ctx mark { background: var(--warn-bg); color: var(--fg); padding: 0 2px; bord
 h3 { font-size: 15px; margin: 20px 0 6px; }
 .extra { font: 13px/1.6 var(--mono); color: var(--muted); }
 .status { font-size: 13px; color: var(--muted); }
+.viewer { overflow: auto; max-height: 75vh; border: 1px solid var(--line); border-radius: 8px; background: #fff; margin-top: 10px; }
+.viewer canvas { display: block; cursor: crosshair; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border: 2px solid; border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
+.progress { font-size: 13px; color: var(--accent); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -73,11 +78,12 @@ h3 { font-size: 15px; margin: 20px 0 6px; }
   <div class="grid">
     <section class="card">
       <h2>1. Výkres</h2>
-      <p class="hint">PDF (s textovou vrstvou), DXF, TXT nebo CSV. Lze nahrát více souborů.</p>
+      <p class="hint">PDF, DXF, TXT nebo CSV. Když PDF nemá text (výkres „vytištěný“ do PDF), čísla pozemků se přečtou pomocí OCR – trvá to asi půl minuty.</p>
       <label class="drop" id="dropDrawing">Přetáhněte soubory sem nebo klikněte
         <input type="file" id="fileDrawing" multiple accept=".pdf,.dxf,.txt,.csv">
       </label>
       <ul class="files" id="listDrawing"></ul>
+      <div class="progress" id="ocrProgress"></div>
     </section>
     <section class="card">
       <h2>2. Dokumentace</h2>
@@ -111,6 +117,7 @@ h3 { font-size: 15px; margin: 20px 0 6px; }
       <thead><tr><th>Pozemek</th><th>V dokumentaci</th><th>Kde (ukázka textu)</th></tr></thead>
       <tbody id="tbody"></tbody>
     </table>
+    <p class="hint" id="ocrNote" style="color:var(--muted);font-size:13px" hidden>Čísla z výkresu byla přečtena pomocí OCR. Zkontrolujte je na náhledu výkresu níže – OCR může některé popisky přehlédnout nebo přečíst špatně.</p>
     <h3>Pozemky v dokumentaci, které ve výkresu nejsou</h3>
     <p class="hint" style="color:var(--muted);font-size:13px;margin:0 0 6px">Jen pro informaci: čísla s lomítkem nebo označená „p.č.“/„st.“, která se v seznamu z výkresu neobjevila.</p>
     <div class="extra" id="extra"></div>
@@ -119,11 +126,26 @@ h3 { font-size: 15px; margin: 20px 0 6px; }
       <button onclick="window.print()">Vytisknout</button>
     </div>
   </section>
+
+  <section class="card" id="previewCard" style="margin-top:16px" hidden>
+    <h2>Náhled výkresu</h2>
+    <p class="hint">Rámečky ukazují čísla pozemků přečtená z výkresu. Po kontrole: <b style="color:var(--ok)">zelená</b> = je v dokumentaci, <b style="color:var(--bad)">červená</b> = v dokumentaci chybí. Zaměřte se na pozemky podél trasy kabelu. Kliknutím na rámeček číslo vyřadíte (nebo vrátíte) – např. pozemky, přes které kabel nejde. Chybějící číslo dopište do seznamu v bodě 3.</p>
+    <div class="row">
+      <button data-zoom="fit">Celý výkres</button>
+      <button data-zoom="1">Přiblížit</button>
+      <button data-zoom="2">Přiblížit více</button>
+    </div>
+    <div class="legend"><span><i style="border-color:#1d7a4c"></i>v dokumentaci</span><span><i style="border-color:#d0201a"></i>chybí</span><span><i style="border-color:#1f5fa8"></i>zatím nezkontrolováno</span><span><i style="border-color:#999;border-style:dashed"></i>vyřazeno</span></div>
+    <div id="viewers"></div>
+  </section>
 </main>
 
+<script src="ocr.js"></script>
 <script>
 // ---------- state ----------
-const state = { drawing: [], docs: [] }; // [{name, text, status}]
+// drawing entry: {name, text, status, pages: [{canvas, ratio, labels: [{text, alts, conf, box, excluded}]}]}
+const state = { drawing: [], docs: [] };
+let checked = false;
 
 // ---------- library loading (lazy, from CDN) ----------
 const CDN = {
@@ -167,6 +189,37 @@ async function pdfText(file) {
   }
   return pages.join('\n');
 }
+
+// OCR: vykreslí každou stránku PDF a najde v ní čísla pozemků (viz ocr.js).
+async function ocrPdf(file, entry) {
+  const pdfjs = await loadPdfjs();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  entry.pages = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const page = await doc.getPage(i);
+    const base = page.getViewport({ scale: 1 });
+    // ~200 DPI, ale nejvýš 18 Mpx, aby prohlížeči nedošla paměť u velkých výkresů.
+    const scale = Math.min(200 / 72, Math.sqrt(18e6 / (base.width * base.height)));
+    const vp = page.getViewport({ scale });
+    const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    setOcrProgress(`${file.name}: vykresluji stránku ${i}/${doc.numPages}…`);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    const labels = await window.DrawingOCR.findParcelLabels(ctx.getImageData(0, 0, c.width, c.height), {
+      pxPerPt: scale, onProgress: m => setOcrProgress(`${file.name} (str. ${i}): ${m}`),
+    });
+    // Zmenšená kopie pro náhled.
+    const ratio = Math.min(1, 3000 / c.width);
+    const view = document.createElement('canvas'); view.width = Math.round(c.width * ratio); view.height = Math.round(c.height * ratio);
+    view.getContext('2d').drawImage(c, 0, 0, view.width, view.height);
+    c.width = c.height = 0;
+    entry.pages.push({ canvas: view, ratio, labels: labels.map(l => ({ ...l, excluded: false })) });
+  }
+  setOcrProgress('');
+  return entry.pages.reduce((n, p) => n + p.labels.length, 0);
+}
+function setOcrProgress(t) { $('ocrProgress').textContent = t; }
 
 async function docxText(file) {
   await loadScript(CDN.mammoth);
@@ -280,13 +333,19 @@ async function addFiles(key, fileList) {
     try {
       entry.text = await extractText(f);
       const n = entry.text.trim().length;
-      entry.status = n ? `${n.toLocaleString('cs')} znaků` : 'žádný text (sken? viz níže)';
+      entry.status = n ? `${n.toLocaleString('cs')} znaků` : 'žádný text';
       entry.error = !n;
+      if (key === 'drawing' && ext(f.name) === 'pdf' && findParcels(entry.text).length === 0) {
+        entry.status = 'PDF bez textu – čtu pomocí OCR…'; entry.error = false; renderFiles(key);
+        const k = await ocrPdf(f, entry);
+        entry.status = `OCR: nalezeno ${k} popisků`;
+        renderPreview();
+      }
     } catch (e) {
       entry.status = 'chyba: ' + e.message; entry.error = true;
     }
     renderFiles(key);
-    if (key === 'drawing') fillParcelsFromDrawing();
+    if (key === 'drawing' || hasOcr()) fillParcelsFromDrawing();
     updateRaw();
   }
 }
@@ -297,18 +356,77 @@ function renderFiles(key) {
     `<li><span>${esc(f.name)}</span><span class="st${f.error ? ' err' : ''}">${esc(f.status)} · <a href="#" data-k="${key}" data-i="${i}">odebrat</a></span></li>`).join('');
   ul.querySelectorAll('a').forEach(a => a.onclick = e => {
     e.preventDefault(); state[a.dataset.k].splice(+a.dataset.i, 1); renderFiles(a.dataset.k);
-    if (a.dataset.k === 'drawing') fillParcelsFromDrawing(); updateRaw();
+    if (a.dataset.k === 'drawing' || hasOcr()) fillParcelsFromDrawing(); updateRaw(); renderPreview();
   });
   updateButtons();
 }
 
+const allLabels = () => state.drawing.flatMap(f => (f.pages || []).flatMap(p => p.labels));
+const hasOcr = () => allLabels().length > 0;
+const docsText = () => state.docs.map(f => f.text).join('\n');
+
+// OCR si plete "1" a "/": z možných čtení vybereme to, které je v dokumentaci; jinak nejpravděpodobnější.
+function resolveLabels() {
+  const t = docsText();
+  for (const l of allLabels()) l.text = l.alts.find(a => parcelRegex(a).test(t)) || l.alts[0];
+}
+
 function fillParcelsFromDrawing() {
   const text = state.drawing.map(f => f.text).join('\n');
-  const list = findParcels(text, { wide: $('optWhole').checked, onlyMarked: $('optNarrow').checked }).sort(parcelSort);
+  resolveLabels();
+  const fromText = findParcels(text, { wide: $('optWhole').checked, onlyMarked: $('optNarrow').checked });
+  const fromOcr = allLabels().filter(l => !l.excluded).map(l => l.text);
+  const list = [...new Set([...fromText, ...fromOcr])].sort(parcelSort);
   $('parcels').value = list.join('\n');
-  $('status').textContent = list.length ? `Z výkresu načteno ${list.length} čísel.` : (text.trim() ? 'Ve výkresu jsem nenašel žádná čísla pozemků.' : '');
+  $('status').textContent = list.length ? `Z výkresu načteno ${list.length} čísel.` : (text.trim() || hasOcr() ? 'Ve výkresu jsem nenašel žádná čísla pozemků.' : '');
   updateButtons();
+  if (checked) check(false); else renderPreview();
 }
+
+// ---------- náhled výkresu s rámečky ----------
+let zoom = 'fit';
+function renderPreview() {
+  const pages = state.drawing.flatMap(f => (f.pages || []).map(p => ({ ...p, name: f.name })));
+  $('previewCard').hidden = !pages.length;
+  const box = $('viewers'); box.innerHTML = '';
+  const inList = new Set(readParcelList());
+  const found = new Map(lastResult.map(r => [r.parcel, r.found]));
+  pages.forEach(pg => {
+    const wrap = document.createElement('div'); wrap.className = 'viewer';
+    const c = document.createElement('canvas'); c.width = pg.canvas.width; c.height = pg.canvas.height;
+    c.style.width = zoom === 'fit' ? '100%' : (pg.canvas.width * zoom) + 'px';
+    const ctx = c.getContext('2d');
+    ctx.drawImage(pg.canvas, 0, 0);
+    const fpx = Math.round(Math.max(14, c.width / 180));
+    ctx.font = `bold ${fpx}px system-ui, sans-serif`;
+    for (const l of pg.labels) {
+      const x = l.box.x0 * pg.ratio - 4, y = l.box.y0 * pg.ratio - 4;
+      const w = (l.box.x1 - l.box.x0) * pg.ratio + 8, h = (l.box.y1 - l.box.y0) * pg.ratio + 8;
+      let color = '#1f5fa8';
+      if (l.excluded || !inList.has(l.text)) color = '#999';
+      else if (found.has(l.text)) color = found.get(l.text) ? '#1d7a4c' : '#d0201a';
+      ctx.setLineDash(color === '#999' ? [6, 4] : []);
+      ctx.lineWidth = 3; ctx.strokeStyle = color; ctx.strokeRect(x, y, w, h);
+      ctx.setLineDash([]);
+      const tw = ctx.measureText(l.text).width + 8, th = fpx + 6;
+      ctx.fillStyle = color; ctx.fillRect(x, y - th, tw, th);
+      ctx.fillStyle = '#fff'; ctx.fillText(l.text, x + 4, y - 5);
+    }
+    c.onclick = e => {
+      const r = c.getBoundingClientRect();
+      const px = (e.clientX - r.left) * c.width / r.width / pg.ratio, py = (e.clientY - r.top) * c.height / r.height / pg.ratio;
+      const pad = 10 / pg.ratio;
+      const hit = pg.labels.find(l => px >= l.box.x0 - pad && px <= l.box.x1 + pad && py >= l.box.y0 - pad - 30 / pg.ratio && py <= l.box.y1 + pad);
+      if (!hit) return;
+      const scroll = [wrap.scrollLeft, wrap.scrollTop];
+      hit.excluded = !hit.excluded;
+      fillParcelsFromDrawing();
+      const nw = $('viewers').children[pages.indexOf(pg)]; if (nw) [nw.scrollLeft, nw.scrollTop] = scroll;
+    };
+    wrap.appendChild(c); box.appendChild(wrap);
+  });
+}
+document.querySelectorAll('[data-zoom]').forEach(b => b.onclick = () => { zoom = b.dataset.zoom === 'fit' ? 'fit' : +b.dataset.zoom; renderPreview(); });
 
 function updateRaw() {
   const show = key => state[key].map(f => `===== ${f.name} =====\n${f.text}`).join('\n\n').slice(0, 200000);
@@ -326,7 +444,8 @@ function updateButtons() {
 }
 
 let lastResult = [];
-function check() {
+function check(scroll = true) {
+  checked = true;
   const parcels = readParcelList();
   const docs = state.docs.filter(f => f.text);
   lastResult = parcels.map(p => {
@@ -363,8 +482,10 @@ function check() {
   const extra = findParcels(docs.map(f => f.text).join('\n'), { wide: false }).filter(p => !inDrawing.has(p)).sort(parcelSort);
   $('extra').textContent = extra.length ? extra.join(', ') : '—';
 
+  $('ocrNote').hidden = !hasOcr();
   $('results').hidden = false;
-  $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  renderPreview();
+  if (scroll) $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function downloadCsv() {
