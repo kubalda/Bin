@@ -104,6 +104,17 @@ L_KONZ, L_INS = "VN – konzoly", "VN – izolátory a řetězce"
 L_COND_OLD, L_COND_NEW = "VN – vodiče stávající", "VN – vodiče nové"
 L_US, L_TS, L_CABLE = "VN – úsekové odpínače", "VN – trafostanice BTS", "VN – kabelové svody"
 L_MARK = "VN – značení sloupů (čelo, hlavice, štítek)"
+L_NN, L_BOX, L_GND = "NN – kabelové vedení", "NN – skříně v pilíři", "Uzemnění (FeZn 30x4)"
+C_NN = (30, 30, 32)
+C_FEZN = (150, 156, 162)
+C_PILLAR = (196, 198, 194)
+NN_DEPTH = 0.70          # m – uložení kabelu NN (chodník/zeleň dle ČSN 73 6005)
+GND_DEPTHS = (0.5, 1.0)  # m – hloubka ekvipotenciálních kruhů (vnitřní ro / vnější rp)
+TEST_CLAMP_Z = 1.8       # m – zkušební svorka zemnícího svodu nad terénem
+# smyčkové / přípojkové skříně v pilíři (KL A411.003F): typ -> (šířka, hloubka, celkem, nad terénem, výška skříně) [m]
+PILLARS = {"SS100": (0.32, 0.22, 1.815, 1.200, 0.600), "SS200": (0.32, 0.22, 1.815, 1.200, 0.600),
+           "SS101": (0.32, 0.22, 1.815, 1.200, 0.600), "SS102": (0.32, 0.22, 1.815, 1.200, 0.600),
+           "SS300": (0.47, 0.22, 1.815, 1.200, 0.600)}
 
 
 # --------------------------------------------------------------------------
@@ -784,6 +795,7 @@ def build_pole_equipment(q: Pole, geo: Geo):
         # rozváděč NN SVS-B na praporcové konzole + ochranná trubka Js 90
         r_dir = -t_dir
         rc = c + r_dir * 0.55 + Z * 1.25
+        q.nn_point = c + r_dir * 0.55
         geo.box(L_TS, C_BOX, rc, r_dir, np.cross(Z, r_dir), Z, 0.40, 1.00, 1.30)
         geo.beam(L_TS, C_STEEL, c + Z * 0.45, c + r_dir * 0.75 + Z * 0.45, 0.06)
         geo.beam(L_TS, C_STEEL, c + Z * 1.2, c + r_dir * 0.35 + Z * 0.55, 0.05)
@@ -793,6 +805,127 @@ def build_pole_equipment(q: Pole, geo: Geo):
 
 
 # --------------------------------------------------------------------------
+def read_nn_ground(doc):
+    """Kabely NN (vrstva „Vedení nn kabelové“ nebo typ čáry Silnop*), skříně v pilíři,
+    kruhy uzemnění (CIRCLE/ARC) a texty k uzemnění."""
+    msp = doc.modelspace()
+    cables, boxes, circles, texts = [], [], [], []
+    for e in msp:
+        t = e.dxftype()
+        lay = e.dxf.get("layer", "0")
+        try:
+            if t == "LWPOLYLINE":
+                lt = str(e.dxf.get("linetype", "") or "")
+                if re.search(r"Vedení nn kabelové", lay) or lt.lower().startswith("silnop"):
+                    pts = [np.array(p[:2], float) for p in e.get_points()]
+                    if len(pts) >= 2:
+                        cables.append({"pts": pts, "layer": lay, "new": not lay.startswith("Vedení nn")})
+            elif t == "INSERT":
+                name = e.dxf.name
+                if lay.startswith("Skříň") or re.match(r"CEZ002B", name):
+                    boxes.append({"xy": np.array([e.dxf.insert.x, e.dxf.insert.y]), "rot": e.dxf.rotation,
+                                  "layer": lay, "type": None, "label": ""})
+            elif t in ("CIRCLE", "ARC"):
+                c = e.dxf.center
+                circles.append((np.array([c.x, c.y]), float(e.dxf.radius)))
+            elif t in ("TEXT", "MTEXT"):
+                texts.append((lay, np.array([e.dxf.insert.x, e.dxf.insert.y]), _txt(e)))
+        except Exception:  # noqa: BLE001
+            continue
+    for lay, p, txt in texts:
+        m = re.search(r"\b(SS\s?\d{3})\s*/\s*([A-Z0-9-]+)", txt)
+        if m:
+            b = min(boxes, key=lambda b: float(np.linalg.norm(b["xy"] - p)), default=None)
+            if b is not None and np.linalg.norm(b["xy"] - p) < 12:
+                b["type"] = m.group(1).replace(" ", "")
+                b["label"] = " ".join(x.strip() for x in txt.splitlines() if x.strip())[:60]
+    return cables, boxes, circles, texts
+
+
+def build_nn_ground(doc, poles, proj, geo: Geo, labels, report):
+    cables, boxes, circles, texts = read_nn_ground(doc)
+    Z = np.array([0, 0, 1.0])
+    proj_poles = [poles[i] for i in proj]
+
+    def near_pole(p, d=3.0):
+        return min((q for q in proj_poles if np.linalg.norm(q.xy - p) < d),
+                   key=lambda q: float(np.linalg.norm(q.xy - p)), default=None)
+
+    # ---- kabely NN připojené na projektované PB (trafostanici) ----------------
+    used_boxes = []
+    for cab in cables:
+        pts = cab["pts"]
+        qa, qb = near_pole(pts[0]), near_pole(pts[-1])
+        if qa is None and qb is None:
+            continue
+        if qa is None:
+            pts = pts[::-1]
+            qa = qb
+        # zjednodušit: vynechat body blíž než 0,3 m
+        clean = [pts[0]]
+        for p in pts[1:]:
+            if np.linalg.norm(p - clean[-1]) > 0.3:
+                clean.append(p)
+        start = getattr(qa, "nn_point", None)
+        path = [np.append(p, -NN_DEPTH) for p in clean]
+        if start is not None:   # od rozváděče NN na sloupu dolů do výkopu
+            path[0] = np.array([start[0], start[1], -NN_DEPTH])
+            geo.cyl(L_NN, C_NN, np.array([start[0], start[1], 0.75]), path[0], 0.03, n=8)
+        geo.tube(L_NN, C_NN, path, 0.03, n=8)
+        end = clean[-1]
+        L = sum(float(np.linalg.norm(a - b)) for a, b in zip(clean, clean[1:]))
+        box = min(boxes, key=lambda b: float(np.linalg.norm(b["xy"] - end)), default=None)
+        if box is not None and np.linalg.norm(box["xy"] - end) < 3.0:
+            used_boxes.append(box)
+            geo.cyl(L_NN, C_NN, path[-1], np.array([box["xy"][0], box["xy"][1], -0.3]), 0.03, n=8)
+        report.append(f"kabel NN z PB {qa.num}: {L:.1f} m{' (nový)' if cab['new'] else ''}")
+
+    # ---- skříně v pilíři (KL A411.003F) ------------------------------------------
+    for b in used_boxes:
+        typ = b["type"] or "SS200"
+        w_, d_, h_all, h_up, h_box = PILLARS.get(typ, PILLARS["SS200"])
+        a = math.radians(b["rot"])
+        ex = np.array([math.cos(a), math.sin(a), 0.0])     # šířka pilíře
+        ey = np.array([-ex[1], ex[0], 0.0])                # hloubka (čelo)
+        c = np.array([b["xy"][0], b["xy"][1], 0.0])
+        z0 = h_up - h_all
+        geo.box(L_BOX, C_PILLAR, c + Z * ((z0 + h_up - h_box) / 2), ex, ey, Z, w_, d_, h_up - h_box - z0)
+        geo.box(L_BOX, (214, 216, 212), c + Z * (h_up - h_box / 2), ex, ey, Z, w_, d_, h_box)
+        geo.box(L_BOX, (175, 178, 174), c + Z * (h_up - h_box / 2) + ey * (d_ / 2 + 0.004), ex, ey, Z,
+                w_ * 0.8, 0.008, h_box * 0.85)                    # dveře
+        geo.box(L_BOX, (230, 200, 40), c + Z * (h_up - 0.18) + ey * (d_ / 2 + 0.01), ex, ey, Z, 0.07, 0.004, 0.06)
+        labels.append({"pos": [c[0], c[1], h_up + 0.9], "h": typ + " v pilíři",
+                       "t": b["label"] or "skříň NN"})
+        report.append(f"skříň {typ} v pilíři ({b['label'] or ''})".strip())
+
+    # ---- uzemnění: ekvipotenciální kruhy kolem PB --------------------------------------
+    for q in proj_poles:
+        radii = sorted({round(r, 2) for c, r in circles if np.linalg.norm(c - q.xy) < 0.5 and 0.6 <= r <= 6.0})
+        if not radii:
+            continue
+        along, lat = q.frame
+        c = np.array([q.xy[0], q.xy[1], 0.0])
+        a = np.linspace(0, 2 * math.pi, 49)
+        depths = []
+        for k, r in enumerate(radii):
+            dz = GND_DEPTHS[min(k, len(GND_DEPTHS) - 1)]
+            depths.append(dz)
+            ring = [c + np.array([r * math.cos(t), r * math.sin(t), -dz]) for t in a]
+            geo.tube(L_GND, C_FEZN, ring, 0.015, n=6)
+        # propojení kruhů a svod k PB (pásek FeZn 30x4)
+        d = -lat
+        pts = [c + d * (q.r_top + 0.03) + Z * TEST_CLAMP_Z, c + d * (q.r_top + 0.03) - Z * depths[0]]
+        for r, dz in zip(radii, depths):
+            pts.append(c + d * r - Z * dz)
+        geo.tube(L_GND, C_FEZN, pts, 0.015, n=6)
+        geo.box(L_GND, (90, 95, 100), c + d * (q.r_top + 0.06) + Z * TEST_CLAMP_Z, d, np.cross(Z, d), Z, 0.06, 0.08, 0.10)
+        top = q.z_top - 1.2 if (q.us or q.ts) else None
+        if top:
+            geo.cyl(L_GND, C_FEZN, c + d * (q.r_top + 0.03) + Z * TEST_CLAMP_Z, c + d * (q.r_top + 0.03) + Z * top, 0.012, n=6)
+        report.append(f"uzemnění PB {q.num}: {len(radii)}× ekvipotenciální kruh r = "
+                      + ", ".join(f"{r:g} m (hl. {dz:g} m)" for r, dz in zip(radii, depths)))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="trasa3d",
                                  description="3D model venkovního vedení VN z 2D výkresu trasy (DWG/DXF).")
@@ -853,6 +986,8 @@ def main(argv=None) -> int:
             w.log("      projektované PB: " + ", ".join(str(poles[i].num or "?") for i in projected)
                   + "  (stávající síť jen naznačena začátkem vodičů)")
         spans_sel, labels = build(poles, spans, sel, geo, region_cond, maker, projected)
+        nn_report: list[str] = []
+        build_nn_ground(doc, poles, projected if projected is not None else sel, geo, labels, nn_report)
         sel = projected if projected is not None else sel
 
         # popisky do souřadnic glTF až po zápisu (známe posun počátku)
@@ -866,6 +1001,7 @@ def main(argv=None) -> int:
         # předběžný zápis kvůli posunu počátku
         totals = w.write_glb(geo.model, geo.layer_info, glb, extras)
         cx, cy, cz = extras["origin_offset"]
+        extras["ground_y"] = -cz          # terén 0,00 (uzemnění a kabely jsou pod ním)
         extras["labels"] = [{"p": [l["pos"][0] - cx, l["pos"][2] - cz, -(l["pos"][1] - cy)], "h": l["h"], "t": l["t"]}
                             for l in labels]
         totals = w.write_glb(geo.model, geo.layer_info, glb, extras)
@@ -906,6 +1042,11 @@ def main(argv=None) -> int:
             L = float(np.linalg.norm(A.xy - B.xy))
             print(f"  PB {A.num or '?':>3} – PB {B.num or '?':<3} {L:6.1f} m  {s.cond:<9} průvěs {s.sag:4.2f} m"
                   f"  {'nové' if s.new else 'stávající'}" + ("  (do stávající sítě – jen začátek vodičů)" if s.stub else ""))
+        if nn_report:
+            print()
+            print("Kabely NN, skříně, uzemnění:")
+            for r in nn_report:
+                print("  " + r)
         print()
         print(f"Model: {totals['triangles']:,} trojúhelníků, {len(geo.layer_info)} vrstev, "
               f"{time.time() - t0:.1f} s".replace(",", " "))

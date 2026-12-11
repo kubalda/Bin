@@ -98,6 +98,11 @@ podle vrcholové síly (3 kN černá, 6 zelená, 10 červená, 12 žlutá, 15 mo
 25 žlutá/červená), krycí hlavice, štítek 4,0 m od paty; rozměry d1/d2 a hloubka založení
 podle výrobce (Sloupárna Majdalena / ELV Produkt – z textu výkresu, nebo `--vyrobce M|E`).
 
+K projektovaným PB se přidá i **kabelové vedení NN** (polylinie na vrstvě `Vedení nn kabelové`
+nebo s typem čáry `Silnop*`, uložení 0,7 m), **skříň v pilíři** (SS 100–300 dle KL A411.003F:
+pilíř 320×220×1815 mm, 1200 mm nad terénem) a **uzemnění** – ekvipotenciální kruhy FeZn 30x4
+podle kružnic ve výkresu (vnitřní v hloubce 0,5 m, vnější 1,0 m), svod se zkušební svorkou 1,8 m.
+
 Model obsahuje jen vedení a jeho součásti: betonové sloupy JB, konzoly (rovinná lehká/těžká,
 Pařát III, odbočná, pro koncovky), podpěrné izolátory a kotevní řetězce, vodiče s průvěsem,
 úsekové odpínače, kabelové svody a sloupové trafostanice BTS. Rozměry podle katalogových listů
