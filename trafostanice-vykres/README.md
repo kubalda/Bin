@@ -7,17 +7,29 @@ výškovými značkami, rozpiskou a razítkem.
 
 Publikovaná verze: https://claude.ai/artifact/Hhe3acuCnzTzSLJt4pDZiP (lze otevřít i lokálně dvojklikem na `index.html`).
 
-## Prvky k výběru
+## Typy stanic
 
-**Sloupová trafostanice BTS:** sloup JB (A0201.201A), základ podle zeminy (EGÚ Brno – Základy TS 2013/2023),
-konzola VN (rovinná, Pařát III, Pařát BirdSafe, Delta V), vodiče AlFe (A206.001N) nebo kabelový přívod VN,
-úsekový odpínač, pojistkové spodky a pojistky VVT-D3 (B520, B505 – proud podle výkonu trafa),
-transformátor 50–400 kVA (hermetický / s konzervátorem), omezovače přepětí, rozváděč NN (B504) na sloupu
-nebo na podstavci, kabelové vývody NN, ochranná trubka, uzemnění, stupačky, tabulky.
+| Sekce | Typ | Stav |
+|---|---|---|
+| Trafostanice (DTS) | Jednosloupová (sloup JB) | hotovo |
+| Trafostanice (DTS) | Stožárová (příhradový stožár) | připravuje se |
+| Trafostanice (DTS) | Kiosková | rozpracováno |
+| Úsekový odpínač (ÚO) | Jednosloupový | připravuje se |
+| Úsekový odpínač (ÚO) | Na stožáru | připravuje se |
 
-**Kiosková trafostanice:** betonový skelet, rozváděč VN (B503: RM AirSet, 8DJH24, Fluofix GC 36, SafePlus,
-8DJH modulární) s volbou počtu polí, kabelový přívod VN, transformátor 160–1000 kVA, omezovače přepětí,
-rozváděč NN SVS-B / SVS-P, kabelové vývody NN, obvodový zemnič, větrání, osvětlení, tabulky.
+Každý prvek lze měnit šipkami ◀ ▶ nebo rozkliknout a vybrat ze seznamu.
+
+## Prvky jednosloupové DTS
+
+- **Nosná konstrukce:** sloup JB (A0201.201A), základ podle zeminy (EGÚ Brno – Základy TS 2013/2023).
+- **Vedení VN:** konzola (rovinná, Pařát III, Pařát BirdSafe, Delta V), vodiče AlFe (A206.001N), kabelový přívod VN.
+- **Trafostanice:** pojistkové spodky a pojistky VVT-D3 (B520, B505 – proud podle výkonu trafa), transformátor
+  50–400 kVA (hermetický / s konzervátorem), omezovače přepětí, rozváděč NN (B504) a jeho montáž,
+  kabelové vývody NN, ochranná trubka.
+- **Uzemnění a označení:** uzemnění, stupačky, tabulky.
+
+**Kiosková trafostanice (rozpracováno):** betonový skelet, rozváděč VN (B503: RM AirSet, 8DJH24, Fluofix GC 36,
+SafePlus, 8DJH modulární), kabelový přívod VN, transformátor 160–1000 kVA, rozváděč NN SVS-B / SVS-P, zemnič aj.
 
 ## Výkres
 

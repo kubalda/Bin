@@ -80,6 +80,17 @@ label.f input,label.f select{width:100%}
 .val{text-align:center;line-height:1.2}.val b{display:block;font-weight:600}.val small{color:var(--mute);font-size:12px}
 .slot:not(.on) .val b{color:var(--mute);font-weight:400}
 .ex{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--mute);margin-top:6px}.ex input{width:70px}
+
+h3.grp{font:600 13px/1.2 Barlow,sans-serif;text-transform:none;color:var(--mute);margin:16px 0 6px;padding-bottom:4px;border-bottom:2px solid var(--acc)}
+.tcard em{display:inline-block;margin-top:4px;font-style:normal;font-size:12px;padding:1px 7px;border-radius:3px;background:var(--line);color:var(--ink)}
+.tcard em.wip{background:var(--sel)}
+.tcard.soon{opacity:.55;cursor:not-allowed}.tcard.soon:hover{border-color:var(--line);background:none}
+button.val{border:1px dashed var(--line);background:none;min-height:44px;padding:4px 6px;cursor:pointer;width:100%}
+button.val:hover{border-color:var(--ink)}
+.list{display:grid;gap:4px;margin-top:8px;max-height:300px;overflow:auto;padding:2px}
+.list button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:6px 10px;line-height:1.25;min-height:44px}
+.list button small{color:var(--mute);font-size:12px}
+.list button.sel{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--acc);background:var(--sel)}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside{max-height:none;border-right:0;order:2}.viewer{order:1;min-height:0}.stage{min-height:62vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -94,8 +105,13 @@ label.f input,label.f select{width:100%}
   <div id="start">
     <h2 class="big">Jakou trafostanici stavíš?</h2>
     <p class="small">Začínáš s prázdným listem. Vyber typ a pak si postupně navol jednotlivé prvky.</p>
-    <button class="tcard" data-t="b"><svg viewBox="0 0 60 90" aria-hidden="true"><path d="M28 6h4l2 78h-8z" fill="#cfcfc8" stroke="#1b2026"/><path d="M12 12h36" stroke="#1b2026" stroke-width="3"/><rect x="20" y="40" width="20" height="16" fill="#a9bcaa" stroke="#1b2026"/><rect x="22" y="64" width="16" height="12" fill="#e7e9eb" stroke="#1b2026"/><path d="M2 84h56" stroke="#1b2026" stroke-width="2"/></svg><span><b>Sloupová BTS</b><small>na betonovém sloupu, do 400 kVA</small></span></button>
-    <button class="tcard" data-t="k"><svg viewBox="0 0 90 70" aria-hidden="true"><rect x="10" y="16" width="70" height="46" fill="#ece7da" stroke="#1b2026"/><rect x="6" y="10" width="78" height="7" fill="#d4cebf" stroke="#1b2026"/><rect x="17" y="24" width="16" height="36" fill="#a7b7ad" stroke="#1b2026"/><rect x="37" y="24" width="20" height="36" fill="#a7b7ad" stroke="#1b2026"/><rect x="61" y="24" width="14" height="36" fill="#a7b7ad" stroke="#1b2026"/><path d="M2 62h86" stroke="#1b2026" stroke-width="2"/></svg><span><b>Kiosková</b><small>betonový kiosk, 160–1000 kVA</small></span></button>
+    <h3 class="grp">Trafostanice (DTS)</h3>
+    <button class="tcard" data-t="b"><svg viewBox="0 0 60 90" aria-hidden="true"><path d="M28 6h4l2 78h-8z" fill="#cfcfc8" stroke="#1b2026"/><path d="M12 12h36" stroke="#1b2026" stroke-width="3"/><rect x="20" y="40" width="20" height="16" fill="#a9bcaa" stroke="#1b2026"/><rect x="22" y="64" width="16" height="12" fill="#e7e9eb" stroke="#1b2026"/><path d="M2 84h56" stroke="#1b2026" stroke-width="2"/></svg><span><b>Jednosloupová</b><small>na betonovém sloupu JB, do 400 kVA</small></span></button>
+    <button class="tcard soon" data-t="p" aria-disabled="true"><svg viewBox="0 0 60 90" aria-hidden="true"><path d="M20 84L26 8h8l6 76M22 60h16M24 36h12M20 84l16-24M40 84L24 60M22 60l14-24M38 60L24 36" fill="none" stroke="#1b2026"/><path d="M10 12h40" stroke="#1b2026" stroke-width="3"/><path d="M2 84h56" stroke="#1b2026" stroke-width="2"/></svg><span><b>Stožárová</b><small>na příhradovém stožáru</small><em>připravuje se</em></span></button>
+    <button class="tcard" data-t="k"><svg viewBox="0 0 90 70" aria-hidden="true"><rect x="10" y="16" width="70" height="46" fill="#ece7da" stroke="#1b2026"/><rect x="6" y="10" width="78" height="7" fill="#d4cebf" stroke="#1b2026"/><rect x="17" y="24" width="16" height="36" fill="#a7b7ad" stroke="#1b2026"/><rect x="37" y="24" width="20" height="36" fill="#a7b7ad" stroke="#1b2026"/><rect x="61" y="24" width="14" height="36" fill="#a7b7ad" stroke="#1b2026"/><path d="M2 62h86" stroke="#1b2026" stroke-width="2"/></svg><span><b>Kiosková</b><small>betonový kiosk, 160–1000 kVA</small><em class="wip">rozpracováno</em></span></button>
+    <h3 class="grp">Úsekový odpínač (ÚO)</h3>
+    <button class="tcard soon" data-t="u" aria-disabled="true"><svg viewBox="0 0 60 90" aria-hidden="true"><path d="M28 6h4l2 78h-8z" fill="#cfcfc8" stroke="#1b2026"/><path d="M12 12h36M14 26h32" stroke="#1b2026" stroke-width="3"/><path d="M18 26v-6M30 26v-6M42 26v-6" stroke="#1b2026" stroke-width="2"/><path d="M2 84h56" stroke="#1b2026" stroke-width="2"/></svg><span><b>Jednosloupový</b><small>na betonovém sloupu JB</small><em>připravuje se</em></span></button>
+    <button class="tcard soon" data-t="q" aria-disabled="true"><svg viewBox="0 0 60 90" aria-hidden="true"><path d="M20 84L26 8h8l6 76M22 60h16M24 36h12M20 84l16-24M40 84L24 60" fill="none" stroke="#1b2026"/><path d="M10 12h40M14 26h32" stroke="#1b2026" stroke-width="3"/><path d="M2 84h56" stroke="#1b2026" stroke-width="2"/></svg><span><b>Na stožáru</b><small>na příhradovém stožáru</small><em>připravuje se</em></span></button>
   </div>
   <div id="build" hidden>
     <div class="row hd"><h2 id="stype" style="margin:0"></h2><button id="chtype">Změnit typ</button></div>
@@ -134,46 +150,46 @@ label.f input,label.f select{width:100%}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // ------------------------------------------------------------------ výběr prvků (jako výběr postavy ve hře)
-const TYPES = {b:'Sloupová trafostanice BTS', k:'Kiosková trafostanice'};
+const TYPES = {b:'DTS jednosloupová', p:'DTS stožárová', k:'DTS kiosková', u:'Úsekový odpínač jednosloupový', q:'Úsekový odpínač na stožáru'};
+const READY = {b:1, k:1};
 const KVA = [50, 100, 160, 250, 400, 630, 1000];
 const TRAFO_OPTS = t => KVA.filter(k => t === 'k' ? k >= 160 : k <= 400).flatMap(k => [{v:k + 'h', t:k + ' kVA hermetický', sub:'olejový, bez konzervátoru'}, {v:k + 'k', t:k + ' kVA s konzervátorem', sub:'olejový, dilatační nádoba'}]);
 const ano = (t, sub) => [{v:'ano', t, sub}];
 const SLOTS = {
   b: [
-    {id:'sloup', n:'Sloup', key:'sloupKey', opts:['10.5/10','10.5/15','10.5/20','10.5/25','12/10','12/15','12/20','13.5/10'].map(v => { const [l, f] = v.split('/'); return {v, t:'JB ' + l.replace('.', ',') + ' m / ' + f + ' kN', sub:'betonový sloup, KL A0201.201A'}; })},
+    {g:'Nosná konstrukce', id:'sloup', n:'Sloup', key:'sloupKey', opts:['10.5/10','10.5/15','10.5/20','10.5/25','12/10','12/15','12/20','13.5/10'].map(v => { const [l, f] = v.split('/'); return {v, t:'JB ' + l.replace('.', ',') + ' m / ' + f + ' kN', sub:'betonový sloup, KL A0201.201A'}; })},
     {id:'zaklad', n:'Základ sloupu', key:'zemina', opts:() => ZEM.map(z => ({v:z, t:'Hranolový – ' + z.toLowerCase(), sub:'EGÚ Brno, rozměr podle sloupu: ' + (s => { const Z = zaklad(s); return String(Z.a).replace('.', ',') + ' × ' + String(Z.a).replace('.', ',') + ' × 2,0 m'; })(Object.assign({}, spec, {zemina: z}))}))},
-    {id:'konzola', n:'Konzola VN', key:'konz', opts:[{v:'rovinna', t:'Rovinná pro BTS', sub:'KL A202.023J, B500.001F'}, {v:'parat', t:'Pařát III', sub:'KL A202.022I'}, {v:'birdsafe', t:'Pařát BirdSafe', sub:'KL A202.024A'}, {v:'delta', t:'Delta V', sub:'KL A202.021H'}]},
+    {g:'Vedení VN', id:'konzola', n:'Konzola VN', key:'konz', opts:[{v:'rovinna', t:'Rovinná pro BTS', sub:'KL A202.023J, B500.001F'}, {v:'parat', t:'Pařát III', sub:'KL A202.022I'}, {v:'birdsafe', t:'Pařát BirdSafe', sub:'KL A202.024A'}, {v:'delta', t:'Delta V', sub:'KL A202.021H'}]},
     {id:'vedeni', n:'Vodiče přívodu VN', key:'vodic', opts:['35/6','42/7','50/8','70/11','95/15','110/22'].map(v => ({v:'AlFe ' + v, t:'AlFe ' + v, sub:'venkovní vedení, KL A206.001N'}))},
     {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'kabelový svod s koncovkami'}))},
-    {id:'odpinac', n:'Úsekový odpínač', opts:ano('Úsekový odpínač s ručním pohonem', 'na konzole pod vrcholem sloupu')},
-    {id:'pojistky', n:'Pojistky VN', key:'pojSp', opts:[{v:'25', t:'Spodek vnější 25 kV + VVT-D3', sub:'KL B520.001E, B505.002F'}, {v:'38', t:'Spodek vnější 38,5 kV + VVT-D3', sub:'KL B520.003E, B505.003F'}]},
+    {g:'Trafostanice', id:'pojistky', n:'Pojistky VN', key:'pojSp', opts:[{v:'25', t:'Spodek vnější 25 kV + VVT-D3', sub:'KL B520.001E, B505.002F'}, {v:'38', t:'Spodek vnější 38,5 kV + VVT-D3', sub:'KL B520.003E, B505.003F'}]},
     {id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('b')},
     {id:'svodice', n:'Omezovače přepětí', opts:ano('Omezovače přepětí VN', 'na víku transformátoru')},
     {id:'rozvNN', n:'Rozváděč NN', key:'rstTyp', opts:() => Object.keys(RST).map(k => ({v:k, t:RST[k].n, sub:'KL ' + RST[k].kl + ' · ' + RST[k].w * 1000 + '×' + RST[k].h * 1000 + '×' + RST[k].d * 1000 + ' mm'}))},
     {id:'rstMont', n:'Umístění rozváděče', key:'rstMont', fixed:1, show:s => s.c.rozvNN && RST[s.rstTyp] && RST[s.rstTyp].sloup, opts:[{v:'sloup', t:'Na sloupu', sub:'konzoly na dříku'}, {v:'podstavec', t:'Na podstavci', sub:'samostatně stojící, 800 mm nad terénem'}]},
     {id:'kabelNN', n:'Kabelové vývody NN', key:'kabelNNtyp', count:1, opts:['NAYY-J 4×240','NAYY-J 4×150','1-AYKY-J 4×240','1-AYKY-J 3×120+70'].map(v => ({v, t:v, sub:'v zemi 0,7 m'}))},
     {id:'trubka', n:'Ochranná trubka', opts:ano('Trubka Js 90 na sloupu', 'kabel trafo – rozváděč NN')},
-    {id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'2', t:'Kruhy R 1 m + R 2 m', sub:'FeZn 30×4, hloubka 0,5 a 1,0 m'}, {v:'1', t:'Kruh R 1 m', sub:'FeZn 30×4, hloubka 0,5 m'}]},
+    {g:'Uzemnění a označení', id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'2', t:'Kruhy R 1 m + R 2 m', sub:'FeZn 30×4, hloubka 0,5 a 1,0 m'}, {v:'1', t:'Kruh R 1 m', sub:'FeZn 30×4, hloubka 0,5 m'}]},
     {id:'stupacky', n:'Stupačky', opts:ano('Stupačky na sloup', 'KL A202.292G')},
     {id:'tabulky', n:'Tabulky', opts:ano('Výstražná tabulka a název', 'na sloupu a rozváděči')},
   ],
   k: [
-    {id:'skelet', n:'Skelet stanice', opts:ano('Betonový kiosk', 'rozměr podle vybavení, kabelová vana')},
-    {id:'vnRozv', n:'Rozváděč VN', key:'vnTyp', fields:1, opts:() => Object.keys(VNR).map(k => ({v:k, t:VNR[k].n.split(',')[0], sub:'KL ' + VNR[k].kl + ' · ' + VNR[k].n.split(', ')[1]}))},
+    {g:'Stavba', id:'skelet', n:'Skelet stanice', opts:ano('Betonový kiosk', 'rozměr podle vybavení, kabelová vana')},
+    {g:'Vysoké napětí', id:'vnRozv', n:'Rozváděč VN', key:'vnTyp', fields:1, opts:() => Object.keys(VNR).map(k => ({v:k, t:VNR[k].n.split(',')[0], sub:'KL ' + VNR[k].kl + ' · ' + VNR[k].n.split(', ')[1]}))},
     {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'smyčka do kabelových polí'}))},
-    {id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('k')},
+    {g:'Trafostanice', id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('k')},
     {id:'svodice', n:'Omezovače přepětí', opts:ano('Omezovače přepětí VN', 'u vývodů transformátoru')},
-    {id:'rozvNN', n:'Rozváděč NN', key:'rstTyp', opts:() => ['b06','b10','p06','p10'].map(k => ({v:k, t:RST[k].n, sub:'KL ' + RST[k].kl}))},
+    {g:'Nízké napětí', id:'rozvNN', n:'Rozváděč NN', key:'rstTyp', opts:() => ['b06','b10','p06','p10'].map(k => ({v:k, t:RST[k].n, sub:'KL ' + RST[k].kl}))},
     {id:'kabelNN', n:'Kabelové vývody NN', key:'kabelNNtyp', count:1, opts:['NAYY-J 4×240','NAYY-J 4×150','1-AYKY-J 4×240','1-AYKY-J 3×120+70'].map(v => ({v, t:v, sub:'v zemi 0,7 m'}))},
-    {id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'obvod', t:'Obvodový zemnič', sub:'FeZn 30×4, 1 m od stanice, hl. 0,8 m'}]},
+    {g:'Uzemnění a ostatní', id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'obvod', t:'Obvodový zemnič', sub:'FeZn 30×4, 1 m od stanice, hl. 0,8 m'}]},
     {id:'vetrani', n:'Větrání', opts:ano('Větrací mřížky', 'v bočních stěnách a dveřích')},
     {id:'osvetleni', n:'Osvětlení', opts:ano('Osvětlení a zásuvka', 'vnitřní')},
     {id:'tabulky', n:'Tabulky', opts:ano('Výstražné tabulky a název', 'na dveřích')},
   ]
 };
-const DEF = {typ:'', nazev:'', kv:22, kva:250, herm:1, trafoKey:'250h', sloupKey:'12/10', sloupL:12, sloupF:10, zemina:'Jíly, hlíny - tuhé', konz:'rovinna', vodic:'AlFe 70/11', kabelVNtyp:'22-AXEKVCEY 3×1×120', pojSp:'25',
+const DEF = {typ:'', nazev:'', kv:22, kva:250, herm:1, trafoKey:'250h', sloupKey:'12/10', sloupL:12, sloupF:10, zemina:'Jíly, hlíny - tuhé', konz:'rovinna', vodic:'AlFe 70/11', kabelVNtyp:'22-AXEKVCEY 3×1×120', pojSp:'25', stozarKey:'12/40', uoTyp:'r25', zebrik:'2.3',
   rstTyp:'', rstMont:'sloup', vyvody:4, kabelNNtyp:'NAYY-J 4×240', uzemTyp:'2', vnTyp:'airset', vnPole:3, c:{}};
-let drawing = null;
+let drawing = null, openSlot = null;
 let spec = load() || JSON.parse(JSON.stringify(DEF));
 function load(){ try{ const s = JSON.parse(localStorage.getItem('ts-sestava')); return s && s.c ? Object.assign(JSON.parse(JSON.stringify(DEF)), s) : null; }catch(e){ return null; } }
 function save(){ try{ localStorage.setItem('ts-sestava', JSON.stringify(spec)); }catch(e){} }
@@ -201,8 +217,8 @@ function slotHTML(sl){
   return `<div class="slot${on ? ' on' : ''}" data-s="${sl.id}" tabindex="0" aria-label="${esc(sl.n)}">
     <div class="sn">${esc(sl.n)}<span>${on ? (sl.fixed ? '' : (i + 1) + ' / ' + o.length) : 'nepoužito'}</span></div>
     <div class="pick"><button class="arr" data-d="-1" aria-label="Předchozí">◀</button>
-      <div class="val"><b>${on ? esc(x.t) : '— nic —'}</b><small>${on ? esc(x.sub || '') : 'šipkami vyber variantu'}</small></div>
-      <button class="arr" data-d="1" aria-label="Další">▶</button></div>${extra}</div>`;
+      <button class="val" data-open="1" aria-expanded="${openSlot === sl.id}"><b>${on ? esc(x.t) : '— nic —'}</b><small>${on ? esc(x.sub || '') : 'klikni nebo šipkami vyber'}</small></button>
+      <button class="arr" data-d="1" aria-label="Další">▶</button></div>${openSlot === sl.id ? `<div class="list">${(sl.fixed ? [] : [{v:'', t:'— nic —', sub:'prvek nepoužít'}]).concat(o).map((y, k) => { const j = sl.fixed ? k : k - 1; return `<button data-i="${j}" class="${j === i ? 'sel' : ''}"><b>${esc(y.t)}</b><small>${esc(y.sub || '')}</small></button>`; }).join('')}</div>` : ''}${extra}</div>`;
 }
 function refresh(){
   sync();
@@ -210,7 +226,7 @@ function refresh(){
   $('start').hidden = has; $('build').hidden = !has;
   if(has){
     $('stype').textContent = TYPES[spec.typ];
-    $('slots').innerHTML = SLOTS[spec.typ].map(slotHTML).join('');
+    let lastG = ''; $('slots').innerHTML = SLOTS[spec.typ].map(sl => { const h = slotHTML(sl); if(!h) return ''; const gh = sl.g && sl.g !== lastG ? `<h3 class="grp">${esc(sl.g)}</h3>` : ''; if(sl.g) lastG = sl.g; return gh + h; }).join('');
     const all = SLOTS[spec.typ].filter(s => !s.fixed), n = all.filter(s => spec.c[s.id]).length;
     $('cnt').textContent = n + ' z ' + all.length; $('bar').style.width = (100 * n / all.length) + '%';
     if(document.activeElement && document.activeElement.id !== 'nazev') $('nazev').value = spec.nazev;
@@ -225,10 +241,14 @@ function step(id, d){
   setIdx(sl, j); refresh();
   const el = document.querySelector(`.slot[data-s="${id}"]`); if(el) el.focus();
 }
-$('slots').addEventListener('click', e => { const b = e.target.closest('.arr'); if(!b) return; step(b.closest('.slot').dataset.s, +b.dataset.d); });
-$('slots').addEventListener('keydown', e => { const sl = e.target.closest('.slot'); if(!sl || e.target.tagName === 'INPUT') return; if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); step(sl.dataset.s, e.key === 'ArrowLeft' ? -1 : 1); } });
+$('slots').addEventListener('click', e => { const sl = e.target.closest('.slot'); if(!sl) return; const id = sl.dataset.s;
+  const a = e.target.closest('.arr'); if(a){ openSlot = null; step(id, +a.dataset.d); return; }
+  if(e.target.closest('[data-open]')){ openSlot = openSlot === id ? null : id; refresh(); const el = document.querySelector(`.slot[data-s="${id}"] .list .sel`) || document.querySelector(`.slot[data-s="${id}"] .list button`); if(el) el.focus(); return; }
+  const li = e.target.closest('.list button'); if(li){ const def = SLOTS[spec.typ].find(x => x.id === id); setIdx(def, +li.dataset.i); openSlot = null; refresh(); const f = document.querySelector(`.slot[data-s="${id}"] .val`); if(f) f.focus(); } });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && openSlot){ openSlot = null; refresh(); } });
+$('slots').addEventListener('keydown', e => { const sl = e.target.closest('.slot'); if(!sl || e.target.tagName === 'INPUT' || e.target.closest('.list')) return; if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); step(sl.dataset.s, e.key === 'ArrowLeft' ? -1 : 1); } });
 $('slots').addEventListener('change', e => { const k = e.target.dataset.x; if(!k) return; const v = Math.round(+e.target.value) || 1; spec[k] = k === 'vnPole' ? Math.min(6, Math.max(2, v)) : Math.min(12, Math.max(1, v)); refresh(); });
-document.querySelectorAll('.tcard').forEach(b => b.addEventListener('click', () => { spec = JSON.parse(JSON.stringify(DEF)); spec.typ = b.dataset.t; if(b.dataset.t === 'k'){ spec.trafoKey = '630h'; } refresh(); }));
+document.querySelectorAll('.tcard').forEach(b => b.addEventListener('click', () => { if(!READY[b.dataset.t]) return; spec = JSON.parse(JSON.stringify(DEF)); spec.typ = b.dataset.t; if(b.dataset.t === 'k'){ spec.trafoKey = '630h'; } refresh(); }));
 $('chtype').addEventListener('click', () => { spec.typ = ''; refresh(); });
 $('clear').addEventListener('click', () => { const t = spec.typ; spec = JSON.parse(JSON.stringify(DEF)); spec.typ = t; if(t === 'k') spec.trafoKey = '630h'; refresh(); });
 $('rand').addEventListener('click', () => { SLOTS[spec.typ].forEach(sl => { const o = optsOf(sl); const core = ['sloup','konzola','trafo','skelet','vnRozv','rozvNN'].includes(sl.id); setIdx(sl, sl.fixed ? Math.floor(Math.random() * o.length) : (core || Math.random() < .65) ? Math.floor(Math.random() * o.length) : -1); });
@@ -301,110 +321,162 @@ function transformer(tc, yb, kva, herm){
 }
 
 // ---------- sloupová trafostanice (BTS) – B500.001F, sloup A0201.201A, základ EGÚ Brno
-function buildBTS(s){
-  const L = s.sloupL, hb = L <= 9 ? 1.8 : 2.0, d2 = {9:.332, 10.5:.347, 12:.363, 13.5:.378}[L] || .363, d1 = s.sloupF <= 3 ? .18 : .222;
-  const H = L - hb, rT = d1 / 2, rB = d2 / 2, rAt = y => rB + (rT - rB) * (y + hb) / L, zt = H;
-  const Ls = String(L).replace('.', ',');
+// příhradové stožáry vn – KL A0201.101A (SEG): l, B nad terénem, h založení, c vetknutí, hlava
+const PH = {'12/20':[11.4,9.4,2.0,.58,.4], '13.5/20':[12.9,10.9,2.0,.65,.4], '15/20':[14.4,12.4,2.0,.71,.4], '12/30':[11.8,9.6,2.2,.82,.6], '13.5/30':[13.3,11.1,2.2,.91,.6], '15/30':[14.4,12.2,2.2,.97,.6],
+  '12/40':[11.8,9.4,2.2,.84,.6], '13.5/40':[13.3,11.1,2.2,.91,.6], '15/40':[14.8,12.4,2.4,.99,.6], '12/60':[11.8,9.4,2.4,.82,.6], '15/60':[14.8,12.4,2.4,.99,.6]};
+// stupňový základ PTS (úzký typ, EGÚ Brno): h1 = 0,5 m (0,2 m nad terénem), a1 = 1,1 m, h2 = 1,7 m, a2 podle zeminy
+const STUP = {'Spraše':1.8, 'Hlinitopísčitá':2.0, 'Jíly, hlíny - měkké':2.8, 'Jíly, hlíny - tuhé':2.5, 'Jíly, hlíny - pevné':2.3, 'Jíly, hlíny - tvrdé':1.6, 'Jemné, střední písky':2.4, 'Hrubé písky':2.3, 'Štěrkovité':2.2};
+const UO = {r25:{n:'Úsekový odpínač 25 kV, ruční pohon', p:'r'}, r38:{n:'Úsekový odpínač 38,5 kV, ruční pohon', p:'r'}, m25:{n:'Úsekový odpínač 25 kV, motorový pohon (dálkově ovládaný)', p:'m'}};
+const isLat = t => t === 'p' || t === 'q', isTS = t => 'bpk'.includes(t), isUO = t => t === 'u' || t === 'q';
+
+// ---------- podpěrný bod: betonový sloup JB nebo příhradový stožár; DTS a/nebo úsekový odpínač
+function buildPole(s){
+  const lat = isLat(s.typ), ts = isTS(s.typ), uoOnly = isUO(s.typ);
+  let H, hb, rT, rB, rAt, nameSup, klSup;
+  if(lat){ const [l, B, h, c, hd] = PH[s.stozarKey] || PH['12/40']; H = B; hb = h; rT = hd / 2; rB = c / 2; const yp = Math.max(1, B - 4.5);
+    rAt = y => y >= yp ? rT : y <= 0 ? rB : rB + (rT - rB) * y / yp; nameSup = 'Příhradový stožár ' + s.stozarKey.replace('.', ',') + ' kN'; klSup = 'A0201.101A / 102A'; }
+  else { const L = s.sloupL, d2 = {9:.332, 10.5:.347, 12:.363, 13.5:.378}[L] || .363, d1 = s.sloupF <= 3 ? .18 : .222; hb = L <= 9 ? 1.8 : 2.0; H = L - hb; rT = d1 / 2; rB = d2 / 2;
+    rAt = y => rB + (rT - rB) * (y + hb) / L; nameSup = 'Betonový sloup JB ' + String(L).replace('.', ',') + ' m / ' + s.sloupF + ' kN'; klSup = 'A0201.201A'; }
+  const zt = H, f2 = x => String(x).replace('.', ',');
+  // --- nosná konstrukce
   gate(s.c.sloup);
-  pcyl([0, 0, 0], [0, H, 0], rAt(0), rT, 'concrete'); pcyl([0, -hb, 0], [0, 0, 0], rB, rAt(0), 'concrete');
-  pcyl([0, H - .3, 0], [0, H - .02, 0], rT + .004, rT + .004, 'force'); pcyl([0, H - .02, 0], [0, H + .06, 0], rT + .012, rT * .7, 'dark');
-  lab('Betonový sloup JB ' + Ls + ' m / ' + s.sloupF + ' kN', [0, 3.3, rAt(3.3)], 'A0201.201A');
+  if(lat){
+    const lv = [0]; for(let y = .9; y < H - .1; y += Math.max(.8, Math.min(1.3, rAt(y) * 2.2))) lv.push(y); lv.push(H);
+    for(const sx of [-1, 1]) for(const sz of [-1, 1]){ pseg([sx * rB, -hb + .2, sz * rB], [sx * rB, 0, sz * rB], .07, 'steel'); for(let i = 0; i + 1 < lv.length; i++) pseg([sx * rAt(lv[i]), lv[i], sz * rAt(lv[i])], [sx * rAt(lv[i + 1]), lv[i + 1], sz * rAt(lv[i + 1])], .07, 'steel'); }
+    for(let i = 0; i + 1 < lv.length; i++){ const a = lv[i], b = lv[i + 1], ra = rAt(a), rb = rAt(b);
+      for(const sz of [-1, 1]){ pseg([-ra, a, sz * ra], [rb, b, sz * rb], .03, 'steel'); pseg([ra, a, sz * ra], [-rb, b, sz * rb], .03, 'steel'); pseg([-ra, a, sz * ra], [ra, a, sz * ra], .035, 'steel'); }
+      for(const sx of [-1, 1]){ pseg([sx * ra, a, -ra], [sx * rb, b, rb], .03, 'steel'); pseg([sx * ra, a, ra], [sx * rb, b, -rb], .03, 'steel'); pseg([sx * ra, a, -ra], [sx * ra, a, ra], .035, 'steel'); } }
+    pbox([0, H + .01, 0], [rT * 2 + .04, .02, rT * 2 + .04], 'steel');
+    pplate([0, 4.2, rAt(4.2) + .02], .3, .14, [0, 0, 1], s.stozarKey.replace('.', ','));
+  } else {
+    pcyl([0, 0, 0], [0, H, 0], rAt(0), rT, 'concrete'); pcyl([0, -hb, 0], [0, 0, 0], rB, rAt(0), 'concrete');
+    pcyl([0, H - .3, 0], [0, H - .02, 0], rT + .004, rT + .004, 'force'); pcyl([0, H - .02, 0], [0, H + .06, 0], rT + .012, rT * .7, 'dark');
+  }
+  lab(nameSup, [rAt(3.3), 3.3, rAt(3.3)], klSup);
+  lvl(H, '+' + H.toFixed(3).replace('.', ',')); dimV(0, H, [0, 0, 0]);
   gate(s.c.sloup && s.c.zaklad);
-  const Z = zaklad(s); pbox([0, -Z.h / 2, 0], [Z.a, Z.h, Z.a], 'found');
-  lab('Základ hranolový ' + String(Z.a).replace('.', ',') + ' × ' + String(Z.a).replace('.', ',') + ' × ' + String(Z.h).replace('.', ',') + ' m (' + s.zemina + ')', [Z.a / 2, -1.2, 0], 'EGÚ Brno – Základy TS (2013/2023)');
-  dimH([-Z.a / 2, -Z.h, 0], [Z.a / 2, -Z.h, 0]); dimV(-Z.h, 0, [-Z.a / 2, 0, 0]);
+  if(lat){ const a2 = STUP[s.zemina] || 2.2; pbox([0, -.05, 0], [1.1, .5, 1.1], 'found'); pbox([0, -.3 - .85, 0], [a2, 1.7, a2], 'found');
+    lab('Základ stupňový 1,1 × 1,1 × 0,5 + ' + f2(a2) + ' × ' + f2(a2) + ' × 1,7 m (' + s.zemina + ')', [a2 / 2, -1.2, 0], 'EGÚ Brno – Základy TS (2013/2023)');
+    dimH([-a2 / 2, -2, 0], [a2 / 2, -2, 0]); dimV(-2, .2, [-a2 / 2, 0, 0]); }
+  else { const Z = zaklad(s); pbox([0, -Z.h / 2, 0], [Z.a, Z.h, Z.a], 'found');
+    lab('Základ hranolový ' + f2(Z.a) + ' × ' + f2(Z.a) + ' × ' + f2(Z.h) + ' m (' + s.zemina + ')', [Z.a / 2, -1.2, 0], 'EGÚ Brno – Základy TS (2013/2023)');
+    dimH([-Z.a / 2, -Z.h, 0], [Z.a / 2, -Z.h, 0]); dimV(-Z.h, 0, [-Z.a / 2, 0, 0]); }
+  // --- konzola VN a izolátory (u ÚO kotevní na obě strany)
   gate(s.c.konzola);
   const KONZ = {parat:['Konzola VN Pařát III','A202.022I'], birdsafe:['Konzola VN Pařát BirdSafe','A202.024A'], delta:['Konzola VN Delta V','A202.021H']};
   let phases;
   if(KONZ[s.konz]){
-    const z0 = zt - .45, zz = -rT - .05; pseg([0, z0, zz], [0, z0 + 2.09, zz], .09, 'steel');
-    for(const g of [-1, 1]){ pseg([0, z0 + .18, zz], [g * .45, z0 + .05, zz], .07, 'steel'); pseg([g * .45, z0 + .05, zz], [g * .82, z0 + .59, zz], .07, 'steel'); }
-    phases = [[-.82, z0 + .63, zz], [0, z0 + 2.13, zz], [.82, z0 + .63, zz]];
-    lab(KONZ[s.konz][0], [.6, z0 + .45, zz], KONZ[s.konz][1]);
+    const z0 = zt - .45, zz = 0; pseg([0, z0, -rT - .05], [0, z0 + 2.09, -rT - .05], .09, 'steel');
+    for(const g of [-1, 1]){ pseg([0, z0 + .18, zz], [g * .45, z0 + .05, zz], .07, 'steel'); pseg([g * (rT + .3), z0 + .05, zz], [g * (.82 + rT), z0 + .59, zz], .07, 'steel'); }
+    phases = [[-.82 - rT, z0 + .63, zz], [0, z0 + 2.13, -rT - .05], [.82 + rT, z0 + .63, zz]];
+    lab(KONZ[s.konz][0], [.6 + rT, z0 + .45, zz], KONZ[s.konz][1]);
   } else {
-    const zb = zt - .10, zz = -rT - .06; pseg([-1.05, zb, zz], [1.05, zb, zz], .09, 'steel');
-    for(const g of [-1, 1]) pseg([g * .1, zb - .55, zz], [g * .7, zb - .04, zz], .06, 'steel');
-    pseg([0, zb, zz], [0, zt + .5, zz], .07, 'steel');
-    phases = [[-1, zb + .05, zz], [0, zt + .5, zz], [1, zb + .05, zz]];
-    lab('Konzola VN rovinná pro BTS', [-.9, zb, zz], 'A202.023J, B500.001F');
+    const zb = zt - .10; pseg([-1.05 - rT, zb, 0], [1.05 + rT, zb, 0], .09, 'steel');
+    for(const g of [-1, 1]) pseg([g * rT, zb - .55, 0], [g * (.7 + rT), zb - .04, 0], .06, 'steel');
+    pseg([0, zb, -rT - .06], [0, zt + .5, -rT - .06], .07, 'steel');
+    phases = [[-1 - rT, zb + .05, 0], [0, zt + .5, -rT - .06], [1 + rT, zb + .05, 0]];
+    lab(ts ? 'Konzola VN rovinná pro BTS' : 'Konzola VN rovinná kotevní', [-.9 - rT, zb, 0], ts ? 'A202.023J, B500.001F' : 'A202.023J');
   }
-  const att = phases.map(p => pins(vadd(p, [0, 0, -.06]), [0, 0, -1], .62, .05, 'insul', 6));
-  lab('Kotevní izolátory VN kompozitní', vadd(att[2], [0, 0, .3]), 'A204.010C');
+  const back = phases.map(p => pins(vadd(p, [0, 0, -.06]), [0, 0, -1], .62, .05, 'insul', 6));
+  const front = uoOnly ? phases.map(p => pins(vadd(p, [0, 0, .06]), [0, 0, 1], .62, .05, 'insul', 6)) : null;
+  lab('Kotevní izolátory VN kompozitní' + (uoOnly ? ' (oboustranně)' : ''), vadd(back[2], [0, 0, .3]), 'A204.010C');
   gate(true);
-  if(s.c.vedeni){ att.forEach(p => { const pts = []; for(let k = 0; k <= 8; k++){ const t = k / 8; pts.push([p[0] * (1 + t * .1), p[1] - .25 * t, p[2] - t * 3.2]); } pwire(pts, .02, 'cond'); });
-    lab('Venkovní vedení VN ' + s.kv + ' kV, ' + s.vodic, [att[2][0] * 1.1, att[2][1] - .2, att[2][2] - 2.6], 'A206.001N'); }
+  const line = (att, dir) => att.forEach(p => { const pts = []; for(let k = 0; k <= 8; k++){ const t = k / 8; pts.push([p[0] * (1 + t * .1), p[1] - .25 * t, p[2] + dir * t * 3.2]); } pwire(pts, .02, 'cond'); });
+  if(s.c.vedeni){ line(back, -1); if(front) line(front, 1);
+    lab('Venkovní vedení VN ' + s.kv + ' kV, ' + s.vodic, [back[2][0] * 1.1, back[2][1] - .2, back[2][2] - 2.6], 'A206.001N'); }
   if(s.c.kabelVN){
-    const x = -(rT + .14), yk = zt - 1.15, zk = -rT - .1;
-    pcyl([x, -.9, 0], [x, yk - .1, 0], .05, .05, 'cable'); pseg([-.8, yk - .1, zk], [.8, yk - .1, zk], .06, 'steel');
-    [-.6, 0, .6].forEach((u, i) => { const t = pins([u, yk - .07, zk], [0, 1, 0], .38, .045, 'insul', 5); pwire([[x, yk - .1, 0], [u, yk - .3, zk], [u, yk - .07, zk]], .035, 'cable'); pwire([t, [(t[0] + phases[i][0]) / 2, (t[1] + phases[i][1]) / 2 + .2, t[2] - .2], phases[i]], .018, 'cond'); });
-    lab('Kabelový přívod VN ' + s.kabelVNtyp + ' s koncovkami', [.6, yk + .2, zk]);
+    const x = -(rAt(H - 1.2) + .14), yk = zt - 1.15, zk = -rT - .1;
+    pcyl([x, -.9, 0], [x, yk - .1, 0], .05, .05, 'cable'); pseg([-.8 - rT, yk - .1, zk], [.8 + rT, yk - .1, zk], .06, 'steel');
+    [-.6 - rT, 0, .6 + rT].forEach((u, i) => { const t = pins([u, yk - .07, zk], [0, 1, 0], .38, .045, 'insul', 5); pwire([[x, yk - .1, 0], [u, yk - .3, zk], [u, yk - .07, zk]], .035, 'cable'); pwire([t, [(t[0] + phases[i][0]) / 2, (t[1] + phases[i][1]) / 2 + .2, t[2] - .2], phases[i]], .018, 'cond'); });
+    lab('Kabelový přívod VN ' + s.kabelVNtyp + ' s koncovkami', [.6 + rT, yk + .2, zk]);
   }
+  // --- úsekový odpínač
   let feed = phases.map(p => vadd(p, [0, -.05, .02])), zf = zt - 1.7;
   if(s.c.odpinac){
-    const zo = zt - 1.35, zz = rT + .1; zf = zt - 2.75; pseg([-1, zo, zz], [1, zo, zz], .1, 'steel');
-    const tops = [-.75, 0, .75].map(u => { const a = pins([u, zo + .05, zz - .22], [0, 1, 0], .36, .045, 'porc', 5), b = pins([u, zo + .05, zz + .22], [0, 1, 0], .36, .045, 'porc', 5); pseg(vadd(a, [0, .02, -.05]), vadd(b, [0, .02, .08]), .03, 'steel'); return [a, b]; });
-    phases.forEach((p, i) => pwire([p, [(p[0] + tops[i][0][0]) / 2, (p[1] + tops[i][0][1]) / 2, .1], tops[i][0]], .018, 'cond'));
+    const U = UO[s.uoTyp] || UO.r25, zo = zt - 1.35, zz = rAt(zo) + .35; zf = zt - 2.75;
+    pseg([-1 - rT, zo, zz], [1 + rT, zo, zz], .1, 'steel'); pseg([-.3, zo, rAt(zo)], [-.3, zo, zz], .08, 'steel'); pseg([.3, zo, rAt(zo)], [.3, zo, zz], .08, 'steel');
+    const tops = [-.75 - rT * .5, 0, .75 + rT * .5].map(u => { const a = pins([u, zo + .05, zz - .22], [0, 1, 0], .36, .045, 'porc', 5), b = pins([u, zo + .05, zz + .22], [0, 1, 0], .36, .045, 'porc', 5); pseg(vadd(a, [0, .02, -.05]), vadd(b, [0, .02, .08]), .03, 'steel'); return [a, b]; });
+    if(uoOnly){ back.forEach((p, i) => pwire([p, [(p[0] + tops[i][0][0]) / 2, (p[1] + tops[i][0][1]) / 2 - .1, (p[2] + tops[i][0][2]) / 2], tops[i][0]], .018, 'cond'));
+      front.forEach((p, i) => pwire([p, [(p[0] + tops[i][1][0]) / 2, (p[1] + tops[i][1][1]) / 2 - .1, (p[2] + tops[i][1][2]) / 2], tops[i][1]], .018, 'cond')); }
+    else phases.forEach((p, i) => pwire([p, [(p[0] + tops[i][0][0]) / 2, (p[1] + tops[i][0][1]) / 2, .1], tops[i][0]], .018, 'cond'));
     feed = tops.map(t => t[1]);
-    pcyl([-(rT + .12), 1.25, 0], [-(rT + .12), zo - .1, 0], .02, .02, 'steel'); pbox([-(rT + .14), 1.1, 0], [.22, .32, .16], 'steel');
-    lab('Úsekový odpínač s ručním pohonem', [.75, zo + .3, zz]);
+    const px = -(rAt(1.5) + .12);
+    pcyl([px, 1.25, rAt(1.5) * .3], [px, zo - .1, rAt(zo) * .3], .02, .02, 'steel');
+    if(U.p === 'm'){ pbox([px - .05, 1.35, 0], [.3, .45, .25], 'box'); pbox([-(rAt(1.6) + .2), 1.6, -(rAt(1.6) + .25)], [.6, .8, .3], 'box'); pcyl([-(rAt(2) + .2), 2.0, -(rAt(2) + .25)], [-(rAt(2) + .2), 2.6, -(rAt(2) + .25)], .012, .012, 'dark');
+      lab('Motorový pohon a řídicí skříň ÚO', [-(rAt(1.6) + .5), 1.6, -(rAt(1.6) + .25)]); }
+    else { pbox([px - .02, 1.1, 0], [.22, .32, .16], 'steel'); lab('Ruční pohon ÚO s táhlem', [px - .1, 1.1, 0]); }
+    lab(U.n, [.75, zo + .3, zz]);
+    lvl(zo - .05, '+' + (zo - .05).toFixed(3).replace('.', ',') + ' spodní hrana ÚO');
+    if(s.c.uoOmez){ pseg([-1 - rT, zo - .55, zz], [1 + rT, zo - .55, zz], .07, 'steel');
+      tops.forEach(t => { for(const k of [0, 1]){ const b = [t[k][0] + (k ? .12 : -.12), zo - .52, zz + (k ? .3 : -.3)]; const top = pins(b, [0, 1, 0], .3, .04, 'arr', 5); pwire([top, vadd(t[k], [0, -.05, 0])], .01, 'cond'); } });
+      lab('Omezovače přepětí u ÚO (oboustranně)', [1 + rT, zo - .3, zz + .3]); }
+    if(s.c.zebrik && !lat){ const len = s.zebrik === '4.0' ? 4.0 : 2.3, y1 = zo - .2, y0 = y1 - len, xz = rAt(y0) + .06;
+      for(const g of [-.17, .17]) pseg([xz, y0, g], [rAt(y1) + .06, y1, g], .05, 'steel');
+      for(let y = y0 + .15; y < y1; y += .3) pseg([rAt(y) + .06, y, -.17], [rAt(y) + .06, y, .17], .025, 'steel');
+      lab('Žebřík provozní ' + f2(len) + ' m k ÚO', [rAt(y0 + len / 2) + .08, y0 + len / 2, 0], 'A202.291F'); }
+    if(s.c.uoTab){ pplate([0, 3.4, rAt(3.4) + .02], .4, .2, [0, 0, 1], 'ÚO ' + (s.nazev || '')); lab('Označení úsekového odpínače', [0, 3.4, rAt(3.4) + .02]); }
   }
-  const fz = .34, fTop = [], fBot = [];
-  if(s.c.pojistky){
-    for(const g of [-.2, .2]) pseg([-.68, zf, g + .14], [.68, zf, g + .14], .065, 'steel');
-    [-.55, 0, .55].forEach(u => { pbox([u, zf + .05, fz], [.1, .04, .1], 'steel'); const a = pins([u, zf + .07, fz], [0, 1, 0], .15, .04, 'porc', 3); pcyl(a, vadd(a, [0, .3, 0]), .03, .03, 'fuse'); fTop.push(pins(vadd(a, [0, .3, 0]), [0, 1, 0], .14, .04, 'porc', 3)); fBot.push(a); });
-    lab('Pojistkové spodky VN, pojistky VVT-D3 ' + (s.kv === 35 ? '38,5' : '10/24') + ' kV ' + pojistka(s) + ' A', [.55, zf + .35, fz], (s.kv === 35 ? 'B520.003E' : 'B520.001E') + ', ' + POJKL[s.kv]);
-    feed.forEach((p, i) => pwire([p, [(p[0] + fTop[i][0]) / 2, (p[1] + fTop[i][1]) / 2 + .15, (p[2] + fTop[i][2]) / 2 + .15], fTop[i]], .018, 'cond'));
-  }
-  const [tw, th, td] = trafoDims(s.kva), zBush = Math.max(5.0, zf - 1.6), yPlat = zBush - .37 - th - .05, tcz = rT + .12 + td / 2 + .15;
-  gate(s.c.trafo);
-  for(const g of [-.5, .5]){ pseg([g, yPlat - .05, rT], [g, yPlat - .05, rT + 1.33], .1, 'steel'); pseg([g, yPlat - 1, rT + .02], [g, yPlat - .1, rT + 1], .06, 'steel'); }
-  for(const g of [-.19, .19]) pseg([g, yPlat - 1.13, rT + .04], [g, yPlat - .05, rT + .04], .06, 'steel');
-  lab('Konzola pod transformátor', [-.5, yPlat - .6, rT + .6], 'B500.001F');
-  const T = transformer([0, 0, tcz], yPlat, s.kva, s.herm);
-  lab('Transformátor ' + s.kv + '/0,4 kV, ' + s.kva + ' kVA' + (s.herm ? ', hermetický' : ', s konzervátorem'), T.side);
-  const src = s.c.pojistky ? fBot.map(p => vadd(p, [0, -.02, 0])) : feed;
-  gate(s.c.trafo); src.forEach((p, i) => pwire([p, [p[0] * .8, p[1] - .35, p[2] + .12], vadd(T.vn[i], [0, .18, 0]), T.vn[i]], .018, 'cond'));
-  if(s.c.svodice){ T.vn.forEach(p => { const b = [p[0], yPlat + th + .05, tcz + td * .5 + .08]; pbox(vadd(b, [0, -.02, -.03]), [.12, .03, .1], 'steel'); const t = pins(b, [0, 1, 0], .32, .045, 'arr', 6); pwire([t, [t[0], t[1] + .06, (t[2] + p[2]) / 2], p], .012, 'cond'); });
-    lab('Omezovače přepětí VN', [T.vn[0][0], yPlat + th + .3, tcz + td * .5 + .08]); }
-  lvl(T.vn[0][1], '+' + T.vn[0][1].toFixed(3).replace('.', ',') + ' vývody VN'); dimV(0, yPlat - .05, [0, 0, tcz]);
-  gate(s.c.sloup); lvl(H, '+' + H.toFixed(3).replace('.', ',')); dimV(0, H, [0, 0, 0]);
   gate(true); lvl(0, '±0,000');
-  // rozváděč NN (B504)
-  const R = RST[s.rstTyp || rstAuto(s)];
-  if(s.c.rozvNN){
-    let rc, yb;
-    if(R.sloup && s.rstMont !== 'podstavec'){
-      yb = .6; rc = [0, yb + R.h / 2, -(rAt(1.25) + .04 + R.d / 2)];
-      pbox(rc, [R.w, R.h, R.d], 'box'); pbox([0, rc[1], rc[2] - R.d / 2 - .005], [R.w - .04, R.h - .06, .01], 'box');
-      for(const yy of [yb + .2, yb + R.h - .2]) for(const g of [-.25, .25]) pseg([g, yy, -rAt(yy)], [g, yy, rc[2] + R.d / 2], .06, 'steel');
-    } else {
-      yb = .8; rc = [0, yb + R.h / 2, -(rB + 1.2 + R.d / 2)];
-      pbox([0, yb / 2, rc[2]], [R.w - .02, yb, R.d - .04], 'box'); pbox(rc, [R.w, R.h, R.d], 'box'); pbox([0, rc[1], rc[2] - R.d / 2 - .005], [R.w - .04, R.h - .06, .01], 'box');
-      pbox([0, -.3, rc[2]], [R.w - .1, .6, R.d - .1], 'box');
+  // --- trafostanice
+  const [tw, th, td] = trafoDims(s.kva), zBush = Math.max(5.0, zf - 1.6), yPlat = zBush - .37 - th - .05, rP = rAt(yPlat), tcz = rP + .12 + td / 2 + .15;
+  if(ts){
+    const fz = rAt(zf) + .2, fTop = [], fBot = [];
+    if(s.c.pojistky){
+      for(const g of [-.2, .2]) pseg([-.68 - rT, zf, g + fz - .2], [.68 + rT, zf, g + fz - .2], .065, 'steel');
+      [-.55, 0, .55].forEach(u => { pbox([u, zf + .05, fz], [.1, .04, .1], 'steel'); const a = pins([u, zf + .07, fz], [0, 1, 0], .15, .04, 'porc', 3); pcyl(a, vadd(a, [0, .3, 0]), .03, .03, 'fuse'); fTop.push(pins(vadd(a, [0, .3, 0]), [0, 1, 0], .14, .04, 'porc', 3)); fBot.push(a); });
+      lab('Pojistkové spodky VN, pojistky VVT-D3 ' + (s.kv === 35 ? '38,5' : '10/24') + ' kV ' + pojistka(s) + ' A', [.55, zf + .35, fz], (s.kv === 35 ? 'B520.003E' : 'B520.001E') + ', ' + POJKL[s.kv]);
+      feed.forEach((p, i) => pwire([p, [(p[0] + fTop[i][0]) / 2, (p[1] + fTop[i][1]) / 2 + .15, (p[2] + fTop[i][2]) / 2 + .15], fTop[i]], .018, 'cond'));
     }
-    if(s.c.tabulky) pplate([0, yb + R.h - .2, rc[2] - R.d / 2 - .012], .5, .16, [0, 0, -1], 'RST');
-    lab('Rozváděč NN ' + R.n + ', ' + s.vyvody + ' vývodů', [R.w / 2, rc[1], rc[2]], 'KL ' + R.kl);
-    dimV(yb, yb + R.h, [0, 0, rc[2]]); dimH([-R.w / 2, yb, rc[2]], [R.w / 2, yb, rc[2]]);
-    const px = rT + .1;
-    if(s.c.trubka){ pcyl([px, 1.9, -.05], [px, yPlat - .15, -.05], .045, .045, 'pipe'); lab('Ochranná trubka kabelu NN Js 90', [px, 3.6, -.05]); }
-    pwire([[px, Math.min(1.9, yb + R.h), -.05], [px * .6, yb + R.h - .05, rc[2] + .1], [.2, yb + R.h, rc[2]]], .05, 'cable');
-    gate(s.c.trafo); pwire([[px, yPlat - .15, -.05], [px, yPlat + th * .3, tcz - td * .6], vadd(T.nn[3], [0, .1, 0]), T.nn[3]], .05, 'cable'); gate(true);
-    if(s.c.kabelNN){ const n = s.vyvody;
-      for(let i = 0; i < n; i++){ const a = (-60 + 120 * (n === 1 ? .5 : i / (n - 1))) * Math.PI / 180, x0 = (i - (n - 1) / 2) * .08;
-        pwire([[x0, yb, rc[2]], [x0, -.5, rc[2] - .1], [x0 + Math.sin(a) * 1.6, -.7, rc[2] - Math.cos(a) * 1.6], [Math.sin(a) * 3, -.7, rc[2] - Math.cos(a) * 3]], .04, 'cable'); }
-      lab('Kabelové vývody NN ' + s.kabelNNtyp + ' (' + n + '×), 0,7 m', [Math.sin(.5) * 3, -.7, rc[2] - 3]); }
+    gate(s.c.trafo);
+    for(const g of [-.5, .5]){ pseg([g, yPlat - .05, rP], [g, yPlat - .05, rP + 1.33], .1, 'steel'); pseg([g, yPlat - 1, rAt(yPlat - 1) + .02], [g, yPlat - .1, rP + 1], .06, 'steel'); }
+    if(!lat) for(const g of [-.19, .19]) pseg([g, yPlat - 1.13, rT + .04], [g, yPlat - .05, rT + .04], .06, 'steel');
+    lab('Konzola pod transformátor', [-.5, yPlat - .6, rP + .6], lat ? 'stožárová TS' : 'B500.001F');
+    const T = transformer([0, 0, tcz], yPlat, s.kva, s.herm);
+    lab('Transformátor ' + s.kv + '/0,4 kV, ' + s.kva + ' kVA' + (s.herm ? ', hermetický' : ', s konzervátorem'), T.side);
+    const src = s.c.pojistky ? fBot.map(p => vadd(p, [0, -.02, 0])) : feed;
+    src.forEach((p, i) => pwire([p, [p[0] * .8, p[1] - .35, p[2] + .12], vadd(T.vn[i], [0, .18, 0]), T.vn[i]], .018, 'cond'));
+    if(s.c.svodice){ T.vn.forEach(p => { const b = [p[0], yPlat + th + .05, tcz + td * .5 + .08]; pbox(vadd(b, [0, -.02, -.03]), [.12, .03, .1], 'steel'); const t = pins(b, [0, 1, 0], .32, .045, 'arr', 6); pwire([t, [t[0], t[1] + .06, (t[2] + p[2]) / 2], p], .012, 'cond'); });
+      lab('Omezovače přepětí VN', [T.vn[0][0], yPlat + th + .3, tcz + td * .5 + .08]); }
+    lvl(T.vn[0][1], '+' + T.vn[0][1].toFixed(3).replace('.', ',') + ' vývody VN'); dimV(0, yPlat - .05, [0, 0, tcz]);
+    gate(true);
+    const R = RST[s.rstTyp || rstAuto(s)];
+    if(s.c.rozvNN){
+      let rc, yb;
+      if(R.sloup && s.rstMont !== 'podstavec'){
+        yb = .6; rc = [0, yb + R.h / 2, -(rAt(1.25) + .04 + R.d / 2)];
+        pbox(rc, [R.w, R.h, R.d], 'box'); pbox([0, rc[1], rc[2] - R.d / 2 - .005], [R.w - .04, R.h - .06, .01], 'box');
+        for(const yy of [yb + .2, yb + R.h - .2]) for(const g of [-.25, .25]) pseg([g, yy, -rAt(yy)], [g, yy, rc[2] + R.d / 2], .06, 'steel');
+      } else {
+        yb = .8; rc = [0, yb + R.h / 2, -(rB + 1.2 + R.d / 2)];
+        pbox([0, yb / 2, rc[2]], [R.w - .02, yb, R.d - .04], 'box'); pbox(rc, [R.w, R.h, R.d], 'box'); pbox([0, rc[1], rc[2] - R.d / 2 - .005], [R.w - .04, R.h - .06, .01], 'box');
+        pbox([0, -.3, rc[2]], [R.w - .1, .6, R.d - .1], 'box');
+      }
+      if(s.c.tabulky) pplate([0, yb + R.h - .2, rc[2] - R.d / 2 - .012], .5, .16, [0, 0, -1], 'RST');
+      lab('Rozváděč NN ' + R.n + ', ' + s.vyvody + ' vývodů', [R.w / 2, rc[1], rc[2]], 'KL ' + R.kl);
+      dimV(yb, yb + R.h, [0, 0, rc[2]]); dimH([-R.w / 2, yb, rc[2]], [R.w / 2, yb, rc[2]]);
+      const px = rAt(2) + .1;
+      if(s.c.trubka){ pcyl([px, 1.9, -.05], [rP + .1, yPlat - .15, -.05], .045, .045, 'pipe'); lab('Ochranná trubka kabelu NN Js 90', [rAt(3.6) + .1, 3.6, -.05]); }
+      pwire([[px, Math.min(1.9, yb + R.h), -.05], [px * .6, yb + R.h - .05, rc[2] + .1], [.2, yb + R.h, rc[2]]], .05, 'cable');
+      gate(s.c.trafo); pwire([[rP + .1, yPlat - .15, -.05], [rP + .1, yPlat + th * .3, tcz - td * .6], vadd(T.nn[3], [0, .1, 0]), T.nn[3]], .05, 'cable'); gate(true);
+      if(s.c.kabelNN){ const n = s.vyvody;
+        for(let i = 0; i < n; i++){ const a = (-60 + 120 * (n === 1 ? .5 : i / (n - 1))) * Math.PI / 180, x0 = (i - (n - 1) / 2) * .08;
+          pwire([[x0, yb, rc[2]], [x0, -.5, rc[2] - .1], [x0 + Math.sin(a) * 1.6, -.7, rc[2] - Math.cos(a) * 1.6], [Math.sin(a) * 3, -.7, rc[2] - Math.cos(a) * 3]], .04, 'cable'); }
+        lab('Kabelové vývody NN ' + s.kabelNNtyp + ' (' + n + '×), 0,7 m', [Math.sin(.5) * 3, -.7, rc[2] - 3]); }
+    }
   }
+  // --- uzemnění, tabulky, stupačky
   if(s.c.uzemneni){
-    pring([0, -.5, 0], 1, 'fezn'); if(s.uzemTyp !== '1'){ pring([0, -1, 0], 2, 'fezn'); pwire([[1, -.5, 0], [2, -1, 0]], .03, 'fezn'); }
+    const r1 = Math.max(1, rB + .7), r2 = r1 + 1;
+    pring([0, -.5, 0], r1, 'fezn'); if(s.uzemTyp !== '1'){ pring([0, -1, 0], r2, 'fezn'); pwire([[r1, -.5, 0], [r2, -1, 0]], .03, 'fezn'); }
     pwire([[-rAt(-.5) - .02, -.5, .1], [-rAt(1.8) - .02, 1.8, .1]], .025, 'fezn'); pbox([-rAt(1.8) - .04, 1.8, .1], [.07, .1, .05], 'steel');
-    pwire([[-rAt(1.9) - .02, 1.9, .1], [-rT - .02, yPlat - .1, .1], [-.5, yPlat - .05, rT + .3]], .02, 'fezn');
-    lab(s.uzemTyp === '1' ? 'Uzemnění FeZn 30×4 – kruh R 1 m (0,5 m)' : 'Uzemnění FeZn 30×4 – kruh R 1 m (0,5 m) a R 2 m (1,0 m)', s.uzemTyp === '1' ? [-1, -.5, 0] : [-2, -1, 0], 'PNE 33 3301-1, TST 0017');
+    if(ts && s.c.trafo) pwire([[-rAt(1.9) - .02, 1.9, .1], [-rP - .02, yPlat - .1, .1], [-.5, yPlat - .05, rP + .3]], .02, 'fezn');
+    lab('Uzemnění FeZn 30×4 – kruh R ' + f2(r1) + ' m (0,5 m)' + (s.uzemTyp !== '1' ? ' a R ' + f2(r2) + ' m (1,0 m)' : ''), s.uzemTyp === '1' ? [-r1, -.5, 0] : [-r2, -1, 0], 'PNE 33 3301-1, TST 0017');
     lab('Zemnicí svod se zkušební svorkou 1,8 m', [-rAt(1.8) - .04, 1.8, .1]);
-    if(s.uzemTyp !== '1') dimH([-2, -1, 0], [2, -1, 0]); else dimH([-1, -.5, 0], [1, -.5, 0]);
+    if(s.uzemTyp !== '1') dimH([-r2, -1, 0], [r2, -1, 0]); else dimH([-r1, -.5, 0], [r1, -.5, 0]);
   }
-  if(s.c.tabulky){ pplate([0, 2.6, rAt(2.6) + .01], .3, .27, [0, 0, 1], '', 'warn'); pplate([0, 3.0, rAt(3) + .01], .55, .16, [0, 0, 1], s.nazev);
-    lab('Výstražná tabulka a označení stanice', [0, 2.7, rAt(2.6) + .02]); }
-  if(s.c.stupacky){ for(let y = 2.4, i = 0; y < yPlat - .4; y += .4, i++){ const sx = i % 2 ? 1 : -1, r = rAt(y); pseg([sx * (r + .005), y, -.08], [sx * (r + .14), y, -.08], .03, 'steel'); }
+  if(s.c.tabulky){ pplate([0, 2.6, rAt(2.6) + .02], .3, .27, [0, 0, 1], '', 'warn'); if(ts) pplate([0, 3.0, rAt(3) + .02], .55, .16, [0, 0, 1], s.nazev);
+    lab(ts ? 'Výstražná tabulka a označení stanice' : 'Výstražná tabulka', [0, 2.7, rAt(2.6) + .02]); }
+  if(s.c.stupacky && !lat){ for(let y = 2.4, i = 0; y < (ts ? yPlat : zt - 1.8) - .4; y += .4, i++){ const sx = i % 2 ? 1 : -1, r = rAt(y); pseg([sx * (r + .005), y, -.08], [sx * (r + .14), y, -.08], .03, 'steel'); }
     lab('Stupačky na betonový sloup', [rAt(3.6) + .14, 3.6, -.08], 'A202.292G'); }
 }
 
@@ -468,7 +540,7 @@ function buildKiosk(s){
 
 function buildModel(){
   P = []; LB = []; DIM = []; LV = []; SHELL = false; INNER = false; DRAW = true;
-  if(spec.typ) (spec.typ === 'k' ? buildKiosk : buildBTS)(spec); DRAW = true;
+  if(spec.typ) (spec.typ === 'k' ? buildKiosk : buildPole)(spec); DRAW = true;
 }
 
 // ------------------------------------------------------------------ promítání a kreslení výkresu (SVG)
@@ -618,7 +690,7 @@ function sheetSVG(){
   let tb = '';
   const tY = SH - 40 - tbH;
   const listY = tY - 10 - (LB.length + 1) * rh;
-  if(O.pos){
+  if(O.pos && LB.length){
     tb += `<rect x="${px}" y="${listY}" width="${pw}" height="${(LB.length + 1) * rh}" fill="#fff" stroke="#1b2026" stroke-width="1.2"/>`;
     tb += `<text x="${px + 8}" y="${listY + rh * .7}" font-size="12" font-weight="bold" font-family="Arial, sans-serif">Poz.</text><text x="${px + 46}" y="${listY + rh * .7}" font-size="12" font-weight="bold" font-family="Arial, sans-serif">Název součásti</text><text x="${px + pw - 8}" y="${listY + rh * .7}" font-size="12" font-weight="bold" text-anchor="end" font-family="Arial, sans-serif">Katalogový list / podklad</text>`;
     LB.forEach((l, i) => { const y = listY + (i + 1) * rh; const dim = !(O.inner || spec.typ !== 'k' || !l.inner);
@@ -627,13 +699,13 @@ function sheetSVG(){
     tb += `<line x1="${px + 36}" y1="${listY}" x2="${px + 36}" y2="${listY + (LB.length + 1) * rh}" stroke="#1b2026" stroke-width=".6"/>`;
   }
   const d = new Date(), dat = d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear();
-  const typTxt = spec.typ === 'k' ? 'Kiosková trafostanice' : 'Sloupová trafostanice BTS';
+  const typTxt = TYPES[spec.typ] || 'Trafostanice';
   const vName = cur.mode === 'all' ? 'Pohledy a půdorys' : cur.mode === 'custom' ? 'Pohled pod úhlem ' + cur.az + '°' : MODES[cur.mode][0];
   tb += `<rect x="${px}" y="${tY}" width="${pw}" height="${tbH}" fill="#fff" stroke="#1b2026" stroke-width="1.6"/><rect x="${px}" y="${tY}" width="6" height="${tbH}" fill="#f2c200"/>`;
   [[46, ''], [84, ''], [118, '']].forEach(r => tb += `<line x1="${px}" y1="${tY + r[0]}" x2="${px + pw}" y2="${tY + r[0]}" stroke="#1b2026" stroke-width=".8"/>`);
   tb += `<line x1="${px + pw * .62}" y1="${tY + 84}" x2="${px + pw * .62}" y2="${tY + tbH}" stroke="#1b2026" stroke-width=".8"/>`;
   tb += `<text x="${px + 16}" y="${tY + 31}" font-size="21" font-weight="bold" font-family="Arial, sans-serif">${esc(spec.nazev || 'Trafostanice')}</text>`;
-  tb += `<text x="${px + 16}" y="${tY + 70}" font-size="14" font-family="Arial, sans-serif">${typTxt} ${spec.kv}/0,4 kV, ${spec.kva} kVA</text>`;
+  tb += `<text x="${px + 16}" y="${tY + 70}" font-size="14" font-family="Arial, sans-serif">${typTxt}${spec.typ ? ' ' + spec.kv + '/0,4 kV' : ''}${spec.c.trafo ? ', ' + spec.kva + ' kVA' : ''}</text>`;
   tb += `<text x="${px + 16}" y="${tY + 106}" font-size="13" font-family="Arial, sans-serif">Obsah: ${esc(vName)}</text><text x="${px + pw * .62 + 10}" y="${tY + 106}" font-size="13" font-family="Arial, sans-serif">Měřítko 1:${M} (${cur.sheet})</text>`;
   tb += `<text x="${px + 16}" y="${tY + 139}" font-size="11.5" fill="#444" font-family="Arial, sans-serif">Sestaveno z katalogových prvků ČEZ Distribuce</text><text x="${px + pw * .62 + 10}" y="${tY + 139}" font-size="11.5" fill="#444" font-family="Arial, sans-serif">Datum: ${dat}</text>`;
   const frame = `<rect x="0" y="0" width="${SW}" height="${SH}" fill="#fff"/><rect x="${ax0 - 10}" y="${ay0 - 10}" width="${SW - ax0 - 30 + 10}" height="${SH - ay0 - 30 + 10}" fill="none" stroke="#1b2026" stroke-width="2"/>`;
