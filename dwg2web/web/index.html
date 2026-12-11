@@ -66,7 +66,7 @@ main iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 <aside>
   <h1>3D model z výkresu<small>Nahraj DWG nebo DXF – převod proběhne přímo v prohlížeči, výkres nikam neodchází.</small></h1>
 
-  <div class="drop busy" id="drop" tabindex="0" role="button" aria-label="Vybrat výkres">
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Vybrat výkres">
     <b>Přetáhni sem výkres</b>
     <span>nebo klikni a vyber soubor .dwg / .dxf</span>
     <input type="file" id="file" accept=".dwg,.dxf" hidden>
@@ -136,7 +136,7 @@ const fmt = (n, d = 1) => Number(n).toLocaleString('cs-CZ', { minimumFractionDig
 const remember = (id, prop) => { const el = $(id); try { const v = localStorage.getItem('dwg2web.' + id); if (v !== null) el[prop] = prop === 'checked' ? v === '1' : v; } catch (e) {} el.addEventListener('change', () => { try { localStorage.setItem('dwg2web.' + id, prop === 'checked' ? (el.checked ? '1' : '0') : el.value); } catch (e) {} }); };
 remember('mode', 'value'); remember('maker', 'value'); remember('existing', 'checked'); remember('all', 'checked');
 
-let ready = false, busy = false, frame = null, logLines = [], files = {}, downloads;
+let ready = false, failed = '', pending = null, busy = false, frame = null, logLines = [], files = {}, downloads;
 const dlReady = (async () => { try { downloads = await window.claude?.use?.('downloads'); } catch (e) { downloads = null; } })();
 const status = (t, cls) => { const s = $('status'); s.textContent = t; s.className = 'status' + (cls ? ' ' + cls : ''); };
 const pct = (p) => { $('pct').style.width = p + '%'; };
@@ -146,16 +146,19 @@ const worker = new Worker('worker.js', { type: 'module' });
 worker.onerror = (e) => { status('Převodník se nepodařilo spustit: ' + (e.message || 'chyba skriptu'), 'err'); };
 worker.onmessage = (e) => {
   const m = e.data;
-  if (m.stage) { status(m.stage); pct(m.pct || 0); }
+  if (m.stage) { status(m.stage + (pending ? ' – výkres ' + pending.name + ' čeká' : '')); pct(m.pct || 0); }
   if (m.log !== undefined) log(m.log);
-  if (m.fatal) { status('Převodník se nepodařilo připravit:\n' + m.fatal, 'err'); }
-  if (m.ready) { ready = true; $('drop').classList.remove('busy'); status('Připraveno – nahraj výkres.', 'ok'); pct(100); }
+  if (m.fatal) { failed = m.fatal; status('Převodník se nepodařilo připravit:\n' + m.fatal, 'err'); }
+  if (m.ready) { ready = true; status('Připraveno – nahraj výkres.', 'ok'); pct(100); if (pending) { const f = pending; pending = null; start(f); } }
   if (m.done) { files = { dxf: m.dxf && { name: m.names.dxf, data: m.dxf }, html: m.html && { name: m.names.html, data: m.html } }; finish(m.res, m.glb); }
 };
 
 function start(file) {
-  if (!file || !ready || busy) return;
-  if (!/\.(dwg|dxf)$/i.test(file.name)) { status('Podporované jsou jen soubory .dwg a .dxf.', 'err'); return; }
+  if (!file) return;
+  if (!/\.(dwg|dxf)$/i.test(file.name)) { status('Podporované jsou jen soubory .dwg a .dxf (přišel „' + file.name + '“).', 'err'); return; }
+  if (failed) { status('Výkres nejde převést – převodník se nenačetl:\n' + failed, 'err'); return; }
+  if (busy) { status('Počkej, ještě se převádí předchozí výkres.'); return; }
+  if (!ready) { pending = file; status('Výkres ' + file.name + ' čeká – převodník se ještě načítá …'); return; }
   busy = true; $('drop').classList.add('busy'); $('dl').hidden = true; logLines = []; log('Výkres: ' + file.name + ' (' + fmt(file.size / 1024, 0) + ' kB)');
   status('Převádím ' + file.name + ' …'); pct(15);
   const t0 = performance.now();
@@ -233,9 +236,13 @@ const drop = $('drop'), input = $('file');
 drop.addEventListener('click', () => input.click());
 drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
 input.addEventListener('change', () => { start(input.files[0]); input.value = ''; });
-['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) drop.classList.remove('over'); }));
-document.addEventListener('drop', (e) => start(e.dataTransfer.files[0]));
+['dragenter', 'dragover'].forEach((t) => window.addEventListener(t, (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'; drop.classList.add('over'); }, true));
+window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('over'); }, true);
+window.addEventListener('drop', (e) => {
+  e.preventDefault(); drop.classList.remove('over');
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) start(f); else status('Přetažení sem nedorazil žádný soubor – klikni do pole a vyber výkres.', 'err');
+}, true);
 }
 </script>
 </body>
