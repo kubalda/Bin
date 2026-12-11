@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Negrafické informace DSŽS</title>
+<meta name="claude:search" content="Nástroj, který z Datového standardu železničních staveb a soupisu prvků jednoho stavebního objektu vyplní tabulky negrafických informací pro 3D model a vloží je jako nový list do Excelu. Uživatel nahraje soubory, upraví údaje projektu a seznam prvků (sloupy, konzoly, vodiče, kabely) a stáhne výsledek s kontrolou. Vzhled připomíná rohové razítko technického výkresu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: věcný pracovní nástroj projektanta, bez ozdob.
+   IDEA: rohové razítko a tabulky výkresové dokumentace – tenké linky, rámečky, popisky v rozích polí.
+   PICTURE: samotný nástroj; nahoře razítko s aktuálním SO, pod ním pracovní pole.
+   COLOUR and TYPE: bílý papír, tmavá tuš, signální oranžová pro hlavní akci; Barlow Semi Condensed + Barlow.
+   LAYOUT: pruh s názvem a razítkem, pak podklady, projekt, prvky, výsledek pod sebou do 1240 px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10171e);--ink:light-dark(#16212c,#e6ebf0);--mute:light-dark(#5b6873,#9aa7b3);
+--rule:light-dark(#16212c,#c9d2da);--soft:light-dark(#e3e8ec,#26313b);--field:light-dark(#f4f6f8,#18222b);--acc:light-dark(#d9480f,#ff7a3d);
+--chyba:light-dark(#c92a2a,#ff8787);--over:light-dark(#b7791f,#f5c15b);--dopl:light-dark(#1c64b4,#74b3ff);--ok:light-dark(#2b7a3d,#7fd18f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px)}h2{font-size:26px;margin-bottom:6px}
+.band{padding:clamp(24px,3.5vw,48px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.top{border-bottom:2px solid var(--rule)}.top .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:end}
+.lead{color:var(--mute);max-width:62ch;margin:12px 0 0}
+.stamp{border:2px solid var(--rule);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.stamp div{border-left:1px solid var(--rule);padding:6px 10px 8px}.stamp div:first-child{border-left:0}
+.stamp small,.cell small{display:block;font-size:13px;color:var(--mute)}.stamp b{font:700 22px/1.1 "Barlow Semi Condensed",sans-serif;overflow-wrap:anywhere}
+section.band{border-bottom:1px solid var(--soft)}.hint{color:var(--mute);margin:0 0 16px;max-width:75ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule)}
+.cell{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:6px 10px 8px;display:block}
+.cell input,.cell select{width:100%;border:0;background:transparent;color:var(--ink);font:500 16px Barlow,sans-serif;padding:4px 0;min-height:32px}
+.drops{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.drop{border:1.5px dashed var(--rule);padding:16px;display:grid;gap:6px;cursor:pointer;min-height:118px;position:relative}
+.drop:focus-within,.drop.over{border-style:solid;border-color:var(--acc)}.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop b{font-family:"Barlow Semi Condensed";font-size:20px}.st{font-size:14px;color:var(--mute)}.st.ok{color:var(--ok)}.st.err{color:var(--chyba)}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 16px;border:1.5px solid var(--rule);background:transparent;color:var(--ink);cursor:pointer}
+button:hover{background:var(--field)}button.main{background:var(--acc);border-color:var(--acc);color:#fff;font-size:18px;padding:0 26px}
+button:disabled{opacity:.45;cursor:not-allowed}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.scroll{overflow-x:auto;border:1px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:15px}th{font-weight:600;text-align:left;font-size:13px;color:var(--mute);padding:8px;border-bottom:1px solid var(--rule);white-space:nowrap;background:var(--field)}
+td{border-bottom:1px solid var(--soft);padding:2px 4px;vertical-align:middle}
+td input,td select{width:100%;min-width:90px;border:0;background:transparent;color:var(--ink);font:15px Barlow,sans-serif;padding:8px 4px;min-height:40px}
+td input:focus,td select:focus{background:var(--field)}td.w input{min-width:230px}td.n input{min-width:70px;text-align:right}
+td .x{min-height:36px;padding:0 10px;border:0;color:var(--mute)}
+details{margin-top:24px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border:2px solid var(--rule);margin:18px 0}
+.figs div{padding:8px 12px;border-left:1px solid var(--rule)}.figs div:first-child{border-left:0}.big{font-size:clamp(30px,4vw,44px)}
+.msgs{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}.msgs li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--soft)}
+.tag{font:600 13px Barlow;padding:2px 8px;border:1.5px solid currentColor;justify-self:start;align-self:start}
+.CHYBA{color:var(--chyba)}.OVĚŘIT,.POZOR{color:var(--over)}.DOPLNIT{color:var(--dopl)}.INFO{color:var(--mute)}
+.chips button{min-height:36px;font-size:14px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.blk{border-top:1px solid var(--soft)}.blk summary{gap:10px;flex-wrap:wrap;margin:0}.blk summary span{color:var(--mute);font-weight:400}
+.blk table{margin:4px 0 14px;font-size:14px}.blk td{padding:5px 8px}.blk td:first-child{color:var(--mute);width:45%}
+.note{border-left:3px solid var(--acc);padding:4px 12px;margin:12px 0;color:var(--ink)}
+.out{display:none}.out.on{display:block}
+@media(max-width:820px){.top .wrap{grid-template-columns:1fr}}
+@media(max-width:600px){.stamp{grid-template-columns:repeat(2,minmax(0,1fr))}.stamp div:nth-child(3){border-left:0}.stamp div:nth-child(n+3){border-top:1px solid var(--rule)}.msgs li{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <div><h1>Negrafické informace pro 3D model</h1>
+  <p class="lead">Z Datového standardu železničních staveb a soupisu prvků jednoho SO vyplní tabulky negrafických informací a vloží je jako nový list do souboru Datový standard final.</p></div>
+  <div class="stamp" aria-label="Aktuální objekt">
+    <div><small>Objekt</small><b id="sSO">–</b></div><div><small>List</small><b id="sList">–</b></div>
+    <div><small>Stupeň</small><b id="sFaze">–</b></div><div><small>Řádků prvků</small><b id="sPrvku">0</b></div>
+  </div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <h2>Podklady</h2>
+  <p class="hint">Soubory se zpracují jen v tomto prohlížeči, nikam se neodesílají. DSŽS si stránka zapamatuje, příště ho už nahrávat nemusíš.</p>
+  <div class="drops">
+    <label class="drop"><b>02 Datový standard železničních staveb</b><span class="st" id="stDss">Nahraj .xlsx (povinné)</span><input type="file" id="fDss" accept=".xlsx"></label>
+    <label class="drop"><b>Datový standard final</b><span class="st" id="stCil">Nahraj .xlsx – nový list se přidá k ostatním. Bez něj vznikne soubor jen s tímto SO.</span><input type="file" id="fCil" accept=".xlsx"></label>
+    <label class="drop"><b>Výkres SO</b><span class="st" id="stVyk">Z názvu výkresu (např. SO1913501_D12_001.pdf) se doplní SO a název listu.</span><input type="file" id="fVyk"></label>
+    <label class="drop"><b>Vstupní soupis (volitelné)</b><span class="st" id="stVst">Soubor vstup_SO….xlsx z Python verze – načte listy Projekt a Prvky.</span><input type="file" id="fVst" accept=".xlsx"></label>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Projekt</h2>
+  <p class="hint">Hodnoty společné pro všechny prvky SO. Prvek je přepíše, pokud má v soupisu vlastní hodnotu. Zástupné hodnoty 99999, 77777 a 9999-09-09 jsou podle kolegova souboru.</p>
+  <div class="grid" id="projekt"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Prvky</h2>
+  <p class="hint">Jeden řádek = jeden druh prvku. Počet větší než 1 se rozdělí na samostatné tabulky (každý kus je samostatný prvek modelu). Prázdné buňky se doplní z mapování a z údajů projektu.</p>
+  <div class="scroll"><table id="tPrvky"><thead></thead><tbody></tbody></table></div>
+  <div class="row"><button id="add">Přidat řádek</button><button id="ukazka">Vložit ukázku SO191-35-01</button><button id="smazat">Smazat všechny řádky</button></div>
+  <details><summary>Mapování prvků na třídy DSŽS</summary>
+    <p class="hint">Sem patří nové druhy prvků. „Vzor DSŽS“ (list|typ) se použije, když typ v DSŽS není – prvek se pak doplní jako element dodavatele. „Shoda“: přesná, doplněno, nebo návrh (hlásí se k ověření).</p>
+    <div class="scroll"><table id="tMap"><thead></thead><tbody></tbody></table></div>
+    <div class="row"><button id="addMap">Přidat prvek</button><button id="resetMap">Obnovit výchozí mapování</button></div>
+  </details>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Výsledek</h2>
+  <div class="row"><button class="main" id="gen" disabled>Vyplnit negrafické informace</button>
+    <label><input type="checkbox" id="prepsat" checked> Přepsat existující list stejného SO</label></div>
+  <p class="st" id="stGen">Nejdřív nahraj DSŽS.</p>
+  <div class="out" id="out">
+    <div class="figs"><div><small>Tabulek prvků</small><div class="big" id="fTab">0</div></div><div><small class="CHYBA">Chyby</small><div class="big" id="fCh">0</div></div>
+      <div><small class="OVĚŘIT">K ověření</small><div class="big" id="fOv">0</div></div><div><small class="DOPLNIT">Doplnit</small><div class="big" id="fDo">0</div></div></div>
+    <div class="row"><button class="main" id="dlX">Stáhnout Excel</button><button id="dlT">Stáhnout kontrolu (.txt)</button><span class="st" id="stDl"></span></div>
+    <h2 style="font-size:22px;margin-top:20px">Kontrola</h2>
+    <div class="row chips" id="chips"></div>
+    <ul class="msgs" id="msgs"></ul>
+    <h2 style="font-size:22px;margin-top:28px">Tabulky prvků</h2>
+    <div id="bloky"></div>
+  </div>
+</div></section>
+
+<script src="exceljs.min.js"></script>
+<script src="core.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ulozit = (k, v) => { try { localStorage.setItem('ni.' + k, JSON.stringify(v)); } catch (e) {} };
+const nacist = (k, d) => { try { const v = localStorage.getItem('ni.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+
+let dss = nacist('dss', null), cilBuf = null, cilNazev = '', vysledek = null, filtr = null;
+let projekt = nacist('projekt', Object.fromEntries(NI.PROJEKT_VYCHOZI));
+let prvky = nacist('prvky', NI.PRVKY_UKAZKA.map(r => ({...r})));
+let mapovani = nacist('mapovani', NI.MAPOVANI_VYCHOZI.map(r => ({...r})));
+const TEXT_SL = ['Označení / popis', 'Stavební výrobek', 'Specifikace', 'Podrobná specifikace', 'Poznámka / zdroj'];
+const NUM_SL = ['Počet', 'Délka', 'Objem', 'Staničení', 'Staničení začátku', 'Staničení konce'];
+
+function stamp() {
+  $('sSO').textContent = projekt['PS/SO/IO'] || '–'; $('sList').textContent = projekt['Název listu'] || '–';
+  $('sFaze').textContent = projekt['Fáze projektu'] || '–'; $('sPrvku').textContent = prvky.filter(p => p.Prvek).length;
+}
+
+function kresliProjekt() {
+  $('projekt').innerHTML = NI.PROJEKT_VYCHOZI.map(([k], i) => `<label class="cell"><small>${esc(k)}</small><input data-k="${i}" value="${esc(projekt[k])}"></label>`).join('');
+}
+$('projekt').addEventListener('input', e => { const k = NI.PROJEKT_VYCHOZI[e.target.dataset.k][0]; projekt[k] = e.target.value; ulozit('projekt', projekt); stamp(); });
+
+function kresliPrvky() {
+  $('tPrvky').tHead.innerHTML = '<tr>' + NI.PRVKY_SLOUPCE.map(s => `<th>${esc(s)}</th>`).join('') + '<th></th></tr>';
+  const druhy = mapovani.map(m => m.Prvek).filter(Boolean);
+  $('tPrvky').tBodies[0].innerHTML = prvky.map((p, r) => '<tr>' + NI.PRVKY_SLOUPCE.map(s => {
+    const v = p[s] ?? '';
+    if (s === 'Prvek') return `<td><select data-r="${r}" data-s="${esc(s)}" aria-label="Prvek"><option value=""></option>${[...new Set([...druhy, v].filter(Boolean))].map(d => `<option${d === v ? ' selected' : ''}>${esc(d)}</option>`).join('')}</select></td>`;
+    if (s === 'Fáze') return `<td><select data-r="${r}" data-s="Fáze" aria-label="Fáze"><option value="">(z projektu)</option>${NI.FAZE.map(f => `<option${f === v ? ' selected' : ''}>${f}</option>`).join('')}</select></td>`;
+    return `<td class="${TEXT_SL.includes(s) ? 'w' : NUM_SL.includes(s) ? 'n' : ''}"><input data-r="${r}" data-s="${esc(s)}" value="${esc(v)}" aria-label="${esc(s)}"></td>`;
+  }).join('') + `<td><button class="x" data-del="${r}" aria-label="Smazat řádek">✕</button></td></tr>`).join('');
+  stamp();
+}
+$('tPrvky').addEventListener('input', e => { const t = e.target; if (t.dataset.r == null) return; prvky[t.dataset.r][t.dataset.s] = t.value; ulozit('prvky', prvky); stamp(); });
+$('tPrvky').addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (!d) return; prvky.splice(+d.dataset.del, 1); ulozit('prvky', prvky); kresliPrvky(); });
+$('add').onclick = () => { prvky.push({}); ulozit('prvky', prvky); kresliPrvky(); $('tPrvky').tBodies[0].lastElementChild.querySelector('select').focus(); };
+$('ukazka').onclick = () => { prvky = NI.PRVKY_UKAZKA.map(r => ({...r})); ulozit('prvky', prvky); kresliPrvky(); };
+$('smazat').onclick = () => { prvky = [{}]; ulozit('prvky', prvky); kresliPrvky(); };
+
+function kresliMap() {
+  $('tMap').tHead.innerHTML = '<tr>' + NI.MAPOVANI_HLAVICKA.map(s => `<th>${esc(s)}</th>`).join('') + '<th></th></tr>';
+  $('tMap').tBodies[0].innerHTML = mapovani.map((m, r) => '<tr>' + NI.MAPOVANI_HLAVICKA.map(s =>
+    `<td class="${['Poznámka', 'Podrobná specifikace', 'Vzor DSŽS', 'Stavební výrobek', 'List DSŽS'].includes(s) ? 'w' : ''}"><input data-r="${r}" data-s="${esc(s)}" value="${esc(m[s])}" aria-label="${esc(s)}"></td>`).join('')
+    + `<td><button class="x" data-del="${r}" aria-label="Smazat prvek">✕</button></td></tr>`).join('');
+}
+$('tMap').addEventListener('input', e => { const t = e.target; mapovani[t.dataset.r][t.dataset.s] = t.value; ulozit('mapovani', mapovani); });
+$('tMap').addEventListener('change', () => kresliPrvky());
+$('tMap').addEventListener('click', e => { const d = e.target.closest('[data-del]'); if (!d) return; mapovani.splice(+d.dataset.del, 1); ulozit('mapovani', mapovani); kresliMap(); kresliPrvky(); });
+$('addMap').onclick = () => { mapovani.push({}); kresliMap(); };
+$('resetMap').onclick = () => { mapovani = NI.MAPOVANI_VYCHOZI.map(r => ({...r})); ulozit('mapovani', mapovani); kresliMap(); kresliPrvky(); };
+
+const stav = (el, t, cls) => { el.textContent = t; el.className = 'st' + (cls ? ' ' + cls : ''); };
+async function cti(file) { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer()); return wb; }
+function dssStav() {
+  if (dss) stav($('stDss'), `Načteno: ${dss.nazev} – ${dss.tridy.length} tříd elementů, ${Object.keys(dss.skupiny).length} skupin vlastností`, 'ok');
+  $('gen').disabled = !dss; if (dss) stav($('stGen'), 'Připraveno.');
+}
+$('fDss').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; stav($('stDss'), 'Načítám…');
+  try { dss = { ...NI.nactiDSS(await cti(f)), nazev: f.name }; ulozit('dss', dss); dssStav(); }
+  catch (err) { stav($('stDss'), 'Nejde načíst: ' + err.message, 'err'); }
+};
+$('fCil').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; stav($('stCil'), 'Načítám…');
+  try { const wb = await cti(f); cilBuf = await f.arrayBuffer(); cilNazev = f.name;
+    stav($('stCil'), `Načteno: ${f.name} – listy ${wb.worksheets.map(w => w.name).join(', ')}`, 'ok'); }
+  catch (err) { cilBuf = null; stav($('stCil'), 'Nejde načíst: ' + err.message, 'err'); }
+};
+$('fVyk').onchange = e => {
+  const f = e.target.files[0]; if (!f) return; const i = NI.infoZVykresu(f.name);
+  if (!i) return stav($('stVyk'), `V názvu „${f.name}“ jsem nenašel číslo SO (SOxxxxxxx).`, 'err');
+  Object.assign(projekt, i); ulozit('projekt', projekt); kresliProjekt(); stamp();
+  stav($('stVyk'), `${f.name}: doplněno ${i['PS/SO/IO']}, list ${i['Název listu']}, část ${i['Část stavby']}`, 'ok');
+};
+$('fVst').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const v = NI.nactiVstup(await cti(f)); Object.assign(projekt, v.projekt); prvky = v.prvky.map(p => Object.fromEntries(Object.entries(p).map(([k, x]) => [k, x == null ? '' : String(x)])));
+    ulozit('projekt', projekt); ulozit('prvky', prvky); kresliProjekt(); kresliPrvky(); stav($('stVst'), `Načteno: ${f.name} – ${prvky.length} řádků prvků`, 'ok'); }
+  catch (err) { stav($('stVst'), 'Nejde načíst: ' + err.message, 'err'); }
+};
+
+function kresliVysledek() {
+  const { bloky, zpravy } = vysledek, pocet = u => zpravy.filter(z => z.u === u).length;
+  $('fTab').textContent = bloky.length; $('fCh').textContent = pocet('CHYBA'); $('fOv').textContent = pocet('OVĚŘIT') + pocet('POZOR'); $('fDo').textContent = pocet('DOPLNIT');
+  const urovne = ['CHYBA', 'OVĚŘIT', 'POZOR', 'DOPLNIT', 'INFO'].filter(pocet);
+  $('chips').innerHTML = `<button aria-pressed="${!filtr}" data-f="">Vše (${zpravy.length})</button>` + urovne.map(u => `<button aria-pressed="${filtr === u}" data-f="${u}">${u} (${pocet(u)})</button>`).join('');
+  const poradi = ['CHYBA', 'OVĚŘIT', 'POZOR', 'DOPLNIT', 'INFO'];
+  $('msgs').innerHTML = [...zpravy].sort((a, b) => poradi.indexOf(a.u) - poradi.indexOf(b.u)).filter(z => !filtr || z.u === filtr)
+    .map(z => `<li><span class="tag ${z.u}">${z.u}</span><span><b>${esc(z.p)}</b>: ${esc(z.t)}</span></li>`).join('') || '<li><span></span><span>Bez zpráv.</span></li>';
+  $('bloky').innerHTML = bloky.map(b => `<details class="blk"><summary>${esc(b.nazev)} <span>${esc(b.trida.typ)} · ${esc(b.faze)}${b.popis ? ' · ' + esc(b.popis) : ''}</span></summary>
+    <table><tbody>${b.cci.map((v, i) => `<tr><td>CCI_${i + 1}</td><td>${esc(v)}</td></tr>`).join('')}${Object.entries(b.ds).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}
+    ${b.vlastnosti.map(([sk, n, h]) => `<tr><td>SŽ_${sk[0]}_${esc(n)}</td><td>${h == null || h === '' ? '<span class="DOPLNIT">–</span>' : esc(h)}</td></tr>`).join('')}</tbody></table></details>`).join('');
+}
+$('chips').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filtr = b.dataset.f || null; kresliVysledek(); });
+
+$('gen').onclick = async () => {
+  try {
+    stav($('stGen'), 'Počítám…');
+    vysledek = NI.sestav(prvky, projekt, mapovani, dss);
+    if (!vysledek.nazevListu) throw new Error('V projektu chybí „Název listu“ (např. SO191-35-01).');
+    const wb = cilBuf ? await (async () => { const w = new ExcelJS.Workbook(); await w.xlsx.load(cilBuf.slice(0)); return w; })() : new ExcelJS.Workbook();
+    NI.zapisList(wb, vysledek.nazevListu, vysledek.bloky, $('prepsat').checked);
+    vysledek.xlsx = await wb.xlsx.writeBuffer();
+    vysledek.txt = NI.textKontroly(vysledek.nazevListu, vysledek.bloky, vysledek.zpravy);
+    vysledek.soubor = (cilNazev ? cilNazev.replace(/\.xlsx$/i, '') : 'Datovy_standard') + `_${vysledek.nazevListu}.xlsx`;
+    $('out').classList.add('on'); kresliVysledek(); stav($('stDl'), '');
+    stav($('stGen'), `Hotovo: list ${vysledek.nazevListu}${cilBuf ? ' přidán do ' + cilNazev : ' v novém souboru'}.`, 'ok');
+  } catch (err) { stav($('stGen'), err.message, 'err'); }
+};
+
+async function stahni(nazev, data) {
+  const dl = await window.claude?.use?.('downloads').catch(() => null);
+  if (!dl) return stav($('stDl'), 'Stahování tady není k dispozici – otevři stránku na claude.ai.', 'err');
+  try { await dl.save({ filename: nazev, data }); stav($('stDl'), 'Uloženo: ' + nazev, 'ok'); }
+  catch (e) { stav($('stDl'), e && e.code === 'declined' ? 'Stažení zrušeno.' : 'Stažení se nepovedlo (' + (e && e.code || e) + ').', 'err'); }
+}
+$('dlX').onclick = () => vysledek && stahni(vysledek.soubor, new Blob([vysledek.xlsx]));
+$('dlT').onclick = () => vysledek && stahni(vysledek.soubor.replace(/\.xlsx$/, '_kontrola.txt'), vysledek.txt);
+
+kresliProjekt(); kresliPrvky(); kresliMap(); dssStav();
+}
+</script>
+</body>
+</html>
