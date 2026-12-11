@@ -154,3 +154,13 @@ DWG → DXF dělá LibreDWG zkompilovaná do WebAssembly (`@mlightcad/libredwg-w
 
 Výsledek (index.html, worker.js, viewer.html, libredwg-web.js/.wasm, pylib.json) stačí nahrát
 na libovolný statický hosting. Pyodide a numpy se stahují z cdn.jsdelivr.net.
+
+## 3D model do ZWCADu / AutoCADu (DXF → DWG)
+
+Ke každému modelu se zapíše i `*_vedeni3d.dxf` (resp. `*_3d.dxf`): 3D síťové plochy (POLYFACE) po
+vrstvách s barvami, popisky jako MTEXT, jednotky metry, **v souřadnicích původního výkresu** –
+připojený jako externí reference nebo vložený do 2D výkresu sedí přesně na trasu.
+V ZWCADu stačí DXF otevřít a *Uložit jako → DWG*. (`--no-dxf` zápis vypne.)
+V programu pro Windows je tlačítko „Otevřít 3D v ZWCADu“, ve webové verzi „Stáhnout 3D pro ZWCAD“
+(DXF zabalený v ZIPu).
+

@@ -59,9 +59,11 @@ self.onmessage = async (e) => {
     const run = py.globals.get('run_job');
     const res = JSON.parse(run('/in/' + safe, job.mode, job.maker, !!job.existing, !!job.all));
     run.destroy();
-    let glb = null;
-    if (res.glb) glb = py.FS.readFile(res.glb).slice().buffer;
-    say({ done: true, res, glb }, glb ? [glb] : []);
+    const read = (f) => (f ? py.FS.readFile(f).slice().buffer : null);
+    const glb = read(res.glb), html = read(res.html), dxf = read(res.dxf);
+    const name = (f) => (f ? f.slice(f.lastIndexOf('/') + 1) : null);
+    say({ done: true, res, glb, html, dxf, names: { html: name(res.html), dxf: name(res.dxf) } },
+      [glb, html, dxf].filter(Boolean));
   } catch (err) {
     say({ done: true, res: { rc: -1, error: String(err && err.message || err) } });
   }

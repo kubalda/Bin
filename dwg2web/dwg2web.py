@@ -825,6 +825,64 @@ def write_glb(model: Model, layer_info: dict, path: Path, extras: dict) -> dict:
 # ==========================================================================
 # 4. HTML viewer
 # ==========================================================================
+_DXF_BAD = re.compile(r'[<>/\\":;?*|=`]')
+DXF_MAX_TRIANGLES = 600_000
+
+
+def write_dxf_3d(model: Model, path: Path, labels: list | None = None, title: str = "") -> dict:
+    """3D model jako DXF (R2018) pro ZWCAD/AutoCAD v souřadnicích původního výkresu.
+
+    Trojúhelníky -> síťové plochy (POLYFACE, rozdělené po 30 000 vrcholech), úsečky -> LINE,
+    popisky -> MTEXT. Každá vrstva modelu = vrstva DXF s barvou (true color).
+    Výkres jde v CADu rovnou uložit jako DWG nebo vložit/připojit (XREF) k 2D výkresu."""
+    import ezdxf
+    from ezdxf import colors
+    from ezdxf.render import MeshVertexMerger
+
+    doc = ezdxf.new("R2018", setup=True)
+    doc.units = 6  # metry
+    doc.header["$INSUNITS"] = 6
+    msp = doc.modelspace()
+    stats = {"plochy": 0, "trojúhelníky": 0, "úsečky": 0, "popisky": 0}
+    used: dict[str, str] = {}
+
+    def layer(name: str, rgb: tuple) -> str:
+        clean = _DXF_BAD.sub("_", name).strip() or "0"
+        if clean not in used:
+            used[clean] = name
+            if clean not in doc.layers:
+                lay = doc.layers.add(clean)
+                lay.rgb = tuple(int(c) for c in rgb)
+        return clean
+
+    for (lname, rgb), arrs in model.tris.items():
+        attrs = {"layer": layer(lname, rgb), "true_color": colors.rgb2int(tuple(int(c) for c in rgb))}
+        tris = np.concatenate([a.reshape(-1, 3, 3) for a in arrs])
+        for i in range(0, len(tris), 10_000):          # max. 30 000 vrcholů na plochu
+            mesh = MeshVertexMerger(precision=4)
+            for t in tris[i:i + 10_000]:
+                mesh.add_face([tuple(v) for v in t])
+            mesh.render_polyface(msp, dxfattribs=attrs)
+            stats["plochy"] += 1
+        stats["trojúhelníky"] += len(tris)
+    for (lname, rgb), arrs in model.lines.items():
+        attrs = {"layer": layer(lname, rgb), "true_color": colors.rgb2int(tuple(int(c) for c in rgb))}
+        for seg in np.concatenate([a.reshape(-1, 2, 3) for a in arrs]):
+            msp.add_line(tuple(seg[0]), tuple(seg[1]), dxfattribs=attrs)
+            stats["úsečky"] += 1
+    if labels:
+        lab = layer("Popisky 3D", (255, 255, 255))
+        for l in labels:
+            text = ((l.get("h") or "") + ("\\P" if l.get("h") and l.get("t") else "") + (l.get("t") or "")).replace("\n", "\\P")
+            mt = msp.add_mtext(text, dxfattribs={"layer": lab, "char_height": 0.6, "color": 7})
+            mt.set_location(tuple(float(c) for c in l["pos"]), attachment_point=7)
+            stats["popisky"] += 1
+    if title:
+        doc.header["$PROJECTNAME"] = title[:255]
+    doc.saveas(path)
+    return stats
+
+
 def write_html(glb: Path, html: Path, title: str, embed: bool) -> None:
     template = (HERE / "viewer_template.html").read_text(encoding="utf-8")
     if embed:
@@ -986,6 +1044,7 @@ def main(argv=None) -> int:
     ap.add_argument("--no-lines", action="store_true", help="neexportovat drátové čáry a křivky bez tloušťky")
     ap.add_argument("--no-embed", action="store_true",
                     help="nevkládat .glb do HTML (HTML pak musí běžet přes HTTP server)")
+    ap.add_argument("--no-dxf", action="store_true", help="nezapisovat 3D model do DXF (pro ZWCAD/AutoCAD)")
     ap.add_argument("--no-install", action="store_true", help="neinstalovat LibreDWG automaticky")
     ap.add_argument("--keep-dxf", action="store_true", help="ponechat převedený DXF ve výstupním adresáři")
     args = ap.parse_args(argv)
@@ -1070,6 +1129,12 @@ def main(argv=None) -> int:
         try:
             totals = write_glb(ex.model, ex.layer_info, glb, extras)
             write_html(glb, html, f"{src.name} – 3D", embed=not args.no_embed)
+            if not args.no_dxf:
+                if totals["triangles"] <= DXF_MAX_TRIANGLES:
+                    write_dxf_3d(ex.model, out / f"{stem}_3d.dxf", None, f"{src.name} – 3D")
+                else:
+                    report.notes.append(f"DXF 3D nezapsán – model má {totals['triangles']} trojúhelníků "
+                                        f"(limit {DXF_MAX_TRIANGLES})")
         except ValueError as e:
             log(f"  CHYBA: {e}")
         print_report(report, totals, dwg_version, acds_count, t0)
@@ -1079,6 +1144,8 @@ def main(argv=None) -> int:
             log("")
             log(f"glTF:  {glb}")
             log(f"HTML:  {html}")
+            if (out / f"{stem}_3d.dxf").is_file():
+                log(f"DXF:   {out / f'{stem}_3d.dxf'}  (3D pro ZWCAD/AutoCAD)")
             if args.no_embed:
                 log("       (spusťte např. 'python -m http.server' ve výstupním adresáři)")
         report_path = out / f"{stem}.report.json"

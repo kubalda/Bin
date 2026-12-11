@@ -67,6 +67,8 @@ jobs:
           if (-not (Test-Path "$env:RUNNER_TEMP\out_model\3D_model.html")) { throw "3D model z DWG se nevytvořil" }
           if (-not (Test-Path "$env:RUNNER_TEMP\out_trasa\trasa_test_vedeni3d.html")) { throw "3D vedení z trasy se nevytvořilo" }
           if ((Get-Item "$env:RUNNER_TEMP\out_model\3D_model.glb").Length -lt 10000) { throw "GLB je podezřele malý" }
+          if (-not (Test-Path "$env:RUNNER_TEMP\out_trasa\trasa_test_vedeni3d.dxf")) { throw "3D DXF vedení se nevytvořilo" }
+          if (-not (Test-Path "$env:RUNNER_TEMP\out_model\3D_model_3d.dxf")) { throw "3D DXF modelu se nevytvořilo" }
 
       - name: ZIP
         run: Compress-Archive -Path dwg2web\dist\dwg2web -DestinationPath dwg2web-windows.zip

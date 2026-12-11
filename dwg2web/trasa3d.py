@@ -937,6 +937,7 @@ def main(argv=None) -> int:
                     help="modelovat i stávající PB souvislé části (jinak jen projektované = nové PB)")
     ap.add_argument("--vse", action="store_true", help="všechny části vedení ve výkresu (jinak jen projektovaná)")
     ap.add_argument("--no-embed", action="store_true", help="nevkládat .glb do HTML")
+    ap.add_argument("--no-dxf", action="store_true", help="nezapisovat 3D model do DXF (pro ZWCAD/AutoCAD)")
     ap.add_argument("--no-install", action="store_true", help="neinstalovat LibreDWG automaticky")
     args = ap.parse_args(argv)
     import logging
@@ -1006,6 +1007,10 @@ def main(argv=None) -> int:
                             for l in labels]
         totals = w.write_glb(geo.model, geo.layer_info, glb, extras)
         w.write_html(glb, html, f"{src.stem} – 3D vedení", embed=not args.no_embed)
+        dxf_out = None
+        if not args.no_dxf:
+            dxf_out = out / f"{src.stem}_vedeni3d.dxf"
+            w.write_dxf_3d(geo.model, dxf_out, labels, f"{src.stem} – 3D vedení")
 
         # ---- zpráva ----
         print()
@@ -1052,6 +1057,8 @@ def main(argv=None) -> int:
               f"{time.time() - t0:.1f} s".replace(",", " "))
         print(f"glTF:  {glb}")
         print(f"HTML:  {html}")
+        if dxf_out:
+            print(f"DXF:   {dxf_out}  (3D v souřadnicích výkresu – ZWCAD/AutoCAD, uložit jako DWG)")
         (out / f"{src.stem}_vedeni3d.json").write_text(json.dumps({
             "poles": [{"num": poles[i].num, "x": float(poles[i].xy[0]), "y": float(poles[i].xy[1]),
                        "length": poles[i].length, "force": poles[i].force,

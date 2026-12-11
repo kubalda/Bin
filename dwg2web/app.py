@@ -102,7 +102,7 @@ def run_job(job_id: str, src: Path, mode: str, existing: bool, all_parts: bool):
                 print("=== 3D model z geometrie výkresu ===")
                 rc = dwg2web.main([str(src), "-o", str(out)])
                 used = "model"
-            files = sorted((p for p in out.iterdir() if p.suffix.lower() in (".html", ".glb", ".json")),
+            files = sorted((p for p in out.iterdir() if p.suffix.lower() in (".html", ".glb", ".json", ".dxf")),
                            key=lambda p: p.stat().st_mtime, reverse=True)
             html = next((p for p in files if p.suffix == ".html"
                          and (p.stem.endswith("_vedeni3d") == (used == "trasa"))), None)
@@ -169,6 +169,22 @@ class Handler(BaseHTTPRequestHandler):
             j = JOBS[parts[1]]
             if j.get("html"):
                 webbrowser.open((Path(j["folder"]) / j["html"]).as_uri())
+            return self._json({"ok": True})
+        if parts[0] == "openfile" and len(parts) == 3 and parts[1] in JOBS:
+            # 3D DXF otevře program, který má ve Windows přiřazené .dxf (ZWCAD, AutoCAD …)
+            folder = Path(JOBS[parts[1]]["folder"])
+            f = (folder / parts[2]).resolve()
+            if f.parent != folder.resolve() or not f.is_file() or f.suffix.lower() != ".dxf":
+                return self._send(404, b"nenalezeno", "text/plain")
+            try:
+                if os.name == "nt":
+                    os.startfile(str(f))  # noqa: S606
+                elif sys.platform == "darwin":
+                    os.system(f'open "{f}"')
+                else:
+                    os.system(f'xdg-open "{f}" >/dev/null 2>&1 &')
+            except OSError as e:
+                return self._json({"ok": False, "error": str(e)})
             return self._json({"ok": True})
         if parts[0] == "open" and len(parts) == 2 and parts[1] in JOBS:
             folder = JOBS[parts[1]]["folder"]
@@ -328,6 +344,10 @@ async function poll(id, name) {
   if (j.html) b.push(DESKTOP
     ? `<button onclick="fetch('/browser/${id}')">Otevřít v prohlížeči</button>`
     : `<a class="btn" href="/out/${id}/${encodeURIComponent(j.html)}" target="_blank">Otevřít v novém okně</a>`);
+  const dxf = (j.files || []).find((f) => /_(vedeni3d|3d)\.dxf$/i.test(f));
+  if (dxf) b.push(DESKTOP
+    ? `<button onclick="fetch('/openfile/${id}/${encodeURIComponent(dxf)}')" title="DXF v souřadnicích výkresu – v ZWCADu uložit jako DWG">Otevřít 3D v ZWCADu</button>`
+    : `<a class="btn" href="/out/${id}/${encodeURIComponent(dxf)}?download" title="DXF v souřadnicích výkresu – v ZWCADu uložit jako DWG">Stáhnout 3D DXF (ZWCAD)</a>`);
   if (!DESKTOP) for (const f of j.files || []) if (/\.(html|glb)$/i.test(f)) b.push(`<a class="btn" href="/out/${id}/${encodeURIComponent(f)}?download">Stáhnout ${esc(f.split('.').pop().toUpperCase())}</a>`);
   $('btns').innerHTML = b.join('');
 }

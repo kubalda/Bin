@@ -45,6 +45,12 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 details summary{cursor:pointer;font-size:13px;color:var(--muted);min-height:28px}
 pre{margin:6px 0 0;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-x:auto;max-height:340px;overflow-y:auto;background:var(--bg);padding:8px;border-radius:6px}
 .note{font-size:12px;color:var(--muted)}
+.dl{display:grid;gap:8px}
+.dl button{font:inherit;font-size:15px;font-weight:600;min-height:44px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;padding:8px 12px}
+.dl button.sec{background:transparent;color:var(--ink);border-color:var(--line);font-weight:500}
+.dl button:hover{filter:brightness(1.08)}.dl button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dl button:disabled{opacity:.5;cursor:default}
+.dl .note{margin:0}
 main{position:relative;background:#2a2f36;overflow:hidden}
 main iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#9aa3ad;padding:24px}
@@ -69,6 +75,12 @@ main iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   <div>
     <div class="status" id="status" aria-live="polite">Připravuji převodník …</div>
     <div class="bar"><i id="pct"></i></div>
+  </div>
+
+  <div class="dl" id="dl" hidden>
+    <button type="button" id="dlDxf">Stáhnout 3D pro ZWCAD (DXF v ZIPu)</button>
+    <button type="button" id="dlHtml" class="sec">Stáhnout 3D prohlížeč (HTML)</button>
+    <p class="note" id="dlNote">V ZIPu je DXF v souřadnicích výkresu: v ZWCADu ho otevři a ulož jako DWG, nebo ho připoj jako externí referenci k 2D výkresu – sedne přesně na trasu.</p>
   </div>
 
   <div class="opts">
@@ -124,7 +136,8 @@ const fmt = (n, d = 1) => Number(n).toLocaleString('cs-CZ', { minimumFractionDig
 const remember = (id, prop) => { const el = $(id); try { const v = localStorage.getItem('dwg2web.' + id); if (v !== null) el[prop] = prop === 'checked' ? v === '1' : v; } catch (e) {} el.addEventListener('change', () => { try { localStorage.setItem('dwg2web.' + id, prop === 'checked' ? (el.checked ? '1' : '0') : el.value); } catch (e) {} }); };
 remember('mode', 'value'); remember('maker', 'value'); remember('existing', 'checked'); remember('all', 'checked');
 
-let ready = false, busy = false, frame = null, logLines = [];
+let ready = false, busy = false, frame = null, logLines = [], files = {}, downloads;
+const dlReady = (async () => { try { downloads = await window.claude?.use?.('downloads'); } catch (e) { downloads = null; } })();
 const status = (t, cls) => { const s = $('status'); s.textContent = t; s.className = 'status' + (cls ? ' ' + cls : ''); };
 const pct = (p) => { $('pct').style.width = p + '%'; };
 const log = (line) => { logLines.push(line); if (logLines.length > 4000) logLines = logLines.slice(-3000); $('log').textContent = logLines.join('\n'); };
@@ -137,13 +150,13 @@ worker.onmessage = (e) => {
   if (m.log !== undefined) log(m.log);
   if (m.fatal) { status('Převodník se nepodařilo připravit:\n' + m.fatal, 'err'); }
   if (m.ready) { ready = true; $('drop').classList.remove('busy'); status('Připraveno – nahraj výkres.', 'ok'); pct(100); }
-  if (m.done) finish(m.res, m.glb);
+  if (m.done) { files = { dxf: m.dxf && { name: m.names.dxf, data: m.dxf }, html: m.html && { name: m.names.html, data: m.html } }; finish(m.res, m.glb); }
 };
 
 function start(file) {
   if (!file || !ready || busy) return;
   if (!/\.(dwg|dxf)$/i.test(file.name)) { status('Podporované jsou jen soubory .dwg a .dxf.', 'err'); return; }
-  busy = true; $('drop').classList.add('busy'); logLines = []; log('Výkres: ' + file.name + ' (' + fmt(file.size / 1024, 0) + ' kB)');
+  busy = true; $('drop').classList.add('busy'); $('dl').hidden = true; logLines = []; log('Výkres: ' + file.name + ' (' + fmt(file.size / 1024, 0) + ' kB)');
   status('Převádím ' + file.name + ' …'); pct(15);
   const t0 = performance.now();
   file.arrayBuffer().then((buf) => {
@@ -157,7 +170,7 @@ function finish(res, glb) {
   const s = fmt((performance.now() - start.t0) / 1000);
   if (res.rc === 0 && glb) {
     status((res.used === 'trasa' ? '3D model vedení' : '3D model výkresu') + ' je hotový (' + s + ' s).', 'ok');
-    show(glb); report(res.report);
+    show(glb); report(res.report); offer();
   } else {
     status(res.error ? 'Chyba: ' + res.error : 'Z výkresu se nepodařilo vytvořit 3D model – podrobnosti ve výpisu.', 'err');
     $('logbox').open = true;
@@ -192,6 +205,29 @@ function report(r) {
   sT.querySelector('tbody').innerHTML = r.spans.map((s) => '<tr><td style="white-space:nowrap">' + esc(s.a) + ' – ' + esc(s.b) + ' <span class="tag' + (s.new ? ' new' : '') + '">' + (s.new ? 'nové' : 'stáv.') + '</span></td><td style="white-space:nowrap">' + esc(s.cond) + '</td><td class="n">' + fmt(s.length) + ' m</td><td class="n">' + fmt(s.sag, 2) + ' m</td></tr>').join('');
   pT.hidden = !poles.length; sT.hidden = !r.spans.length;
 }
+
+function offer() {
+  $('dl').hidden = !(files.dxf || files.html);
+  $('dlDxf').hidden = !files.dxf; $('dlHtml').hidden = !files.html;
+  dlReady.then(() => {
+    if (!downloads) { $('dlDxf').disabled = $('dlHtml').disabled = true; $('dlNote').textContent = 'Stahování tady není dostupné – soubory uloží program dwg2web pro Windows.'; }
+  });
+}
+async function save(kind, btn) {
+  const f = files[kind];
+  if (!f || !downloads) return;
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Ukládám …';
+  try {
+    await downloads.save({ filename: f.name, data: new Blob([f.data], { type: kind === 'html' ? 'text/html' : 'application/zip' }) });
+    btn.textContent = 'Uloženo ✓';
+  } catch (e) {
+    btn.textContent = 'Neuloženo – zkus znovu';
+  }
+  setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 2500);
+}
+$('dlDxf').addEventListener('click', (e) => save('dxf', e.currentTarget));
+$('dlHtml').addEventListener('click', (e) => save('html', e.currentTarget));
 
 const drop = $('drop'), input = $('file');
 drop.addEventListener('click', () => input.click());

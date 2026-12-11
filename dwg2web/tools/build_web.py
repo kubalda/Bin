@@ -80,8 +80,17 @@ def run_job(src, mode, maker, existing, all_parts):
     glb = next((f for f in files if f.endswith(".glb")), None)
     rep = next((f for f in files if f.endswith("_vedeni3d.json")), None)
     report = json.load(open(os.path.join(out, rep), encoding="utf-8")) if rep and used == "trasa" else None
-    return json.dumps({"rc": rc, "used": used, "glb": os.path.join(out, glb) if glb and rc == 0 else None,
-                       "report": report})
+    ok = rc == 0 and glb
+    pick = lambda ext: next((os.path.join(out, f) for f in files if f.endswith(ext)), None) if ok else None
+    dxf = pick(".dxf")
+    if dxf:  # stránky v Claude smí stáhnout .zip, ne .dxf – a ZIP je navíc menší
+        import zipfile
+        zpath = dxf[:-4] + "_ZWCAD.zip"
+        with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            z.write(dxf, os.path.basename(dxf))
+        dxf = zpath
+    return json.dumps({"rc": rc, "used": used, "glb": os.path.join(out, glb) if ok else None,
+                       "html": pick(".html"), "dxf": dxf, "report": report})
 '''
 
 
@@ -126,7 +135,8 @@ def main() -> int:
                 # jen Python moduly; testy, zdrojáky Cythonu a obrázky Pyodide nepotřebuje
                 if n.startswith("ezdxf/") and n.endswith((".py", ".typed")):
                     files["/lib/" + n] = z.read(n).decode("utf-8")
-    for f in ("dwg2web.py", "trasa3d.py", "dwg_acds.py", "acis_tess.py", "viewer_template.html"):
+    for f in ("dwg2web.py", "trasa3d.py", "dwg_acds.py", "acis_tess.py", "viewer_template.html",
+              "viewer_bundle.js"):
         if (ROOT / f).is_file():
             files["/app/" + f] = (ROOT / f).read_text(encoding="utf-8")
     boot = "import sys\nsys.path.insert(0, '/lib')\n" + BOOT
