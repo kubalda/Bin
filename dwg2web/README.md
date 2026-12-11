@@ -90,6 +90,8 @@ Pařát III, odbočná, pro koncovky), podpěrné izolátory a kotevní řetězc
 ČEZ Distribuce (A0201.201A, A202.022I, A202.023J, B500.001F, A206.001N). Průvěs se počítá
 z hmotnosti vodiče při vodorovném napětí 25 MPa, terén je rovný (0,00).
 
+Modelují se jen **projektované (nové) PB** a rozpětí mezi nimi; vodiče do stávající sítě
+jsou naznačeny jen prvními 12 m. Přepínač `--stavajici` vymodeluje i stávající PB.
 Když výkres obsahuje více kopií trasy, vybere se část s projektovanými (novými) PB;
 `--vse` vymodeluje všechny. Prohlížeč ukazuje u sloupů popisky (číslo, typ, nový/stávající).
 Údaje, které ve výkresu chybí (např. výška „Nezjištěno“), se doplní výchozími hodnotami

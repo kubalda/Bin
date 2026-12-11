@@ -208,6 +208,7 @@ class Span:
     new: bool = False
     cond: str = ""
     sag: float = 0.0
+    stub: bool = False
 
 
 def _txt(e) -> str:
@@ -463,9 +464,16 @@ def unit(v):
     return v / n if n > 1e-12 else v
 
 
-def build(poles, spans, sel, geo: Geo, region_cond, maker: str = "M"):
+STUB_LENGTH = 12.0   # m – kus vodiče směrem do stávající sítě (jen naznačení pokračování)
+
+
+def build(poles, spans, sel, geo: Geo, region_cond, maker: str = "M", projected=None):
+    """sel = celá souvislá část vedení (kvůli směrům rozpětí a natočení konzol),
+    projected = PB, které se modelují (None = všechny v sel)."""
     selset = set(sel)
-    spans_sel = [i for i, s in enumerate(spans) if s.a in selset and s.b in selset]
+    proj = set(sel) if projected is None else set(projected)
+    spans_all = [i for i, s in enumerate(spans) if s.a in selset and s.b in selset]
+    spans_sel = [i for i in spans_all if spans[i].a in proj or spans[i].b in proj]
     labels = []
 
     # výchozí vodič pro rozpětí bez popisu
@@ -477,7 +485,7 @@ def build(poles, spans, sel, geo: Geo, region_cond, maker: str = "M"):
         if not spans[i].cond:
             spans[i].cond = default_cond
 
-    for pi in sel:
+    for pi in sorted(proj):
         q = poles[pi]
         if q.length is None:
             q.length, q.force = 10.5, (20 if q.ts else 10)
@@ -511,7 +519,7 @@ def build(poles, spans, sel, geo: Geo, region_cond, maker: str = "M"):
         # směry rozpětí
         dirs = {}
         for si in q.spans:
-            if si not in spans_sel:
+            if si not in spans_all:
                 continue
             s = spans[si]
             other = poles[s.b if s.a == pi else s.a]
@@ -554,7 +562,17 @@ def build(poles, spans, sel, geo: Geo, region_cond, maker: str = "M"):
     for si in spans_sel:
         s = spans[si]
         A, B = poles[s.a], poles[s.b]
-        pa, pb = A.attach.get(si), B.attach.get(si)
+        stub = None
+        if s.a not in proj or s.b not in proj:      # rozpětí do stávající sítě: jen začátek
+            if s.a not in proj:
+                A, B = B, A
+            pa = A.attach.get(si)
+            if not pa:
+                continue
+            shift = np.append(B.xy - A.xy, 0.0)
+            pb = [np.asarray(p) + shift for p in pa]  # stejné uspořádání a výška na druhém konci
+        else:
+            pa, pb = A.attach.get(si), B.attach.get(si)
         if not pa or not pb:
             continue
         d = unit(B.xy - A.xy)
@@ -573,12 +591,16 @@ def build(poles, spans, sel, geo: Geo, region_cond, maker: str = "M"):
         L = float(np.linalg.norm(B.xy - A.xy))
         s.sag = 9.81 * mass * L * L / (8 * H)
         layer, rgb = (L_COND_NEW, C_COND_NEW) if s.new else (L_COND_OLD, C_COND_OLD)
-        n = max(8, int(L / 3))
+        if s.a not in proj or s.b not in proj:
+            stub = min(1.0, STUB_LENGTH / max(L, 1e-6))
+            s.stub = True
+        t_end = stub or 1.0
+        n = max(4, int(L * t_end / 3))
         for p0, p1 in zip(pa, pb):
             p0, p1 = np.asarray(p0), np.asarray(p1)
             pts = []
             for k in range(n + 1):
-                t = k / n
+                t = t_end * k / n
                 p = p0 + (p1 - p0) * t
                 p[2] -= 4 * s.sag * t * (1 - t)
                 pts.append(p)
@@ -778,6 +800,8 @@ def main(argv=None) -> int:
     ap.add_argument("-o", "--output", default="vystup", help="výstupní adresář")
     ap.add_argument("--vyrobce", choices=["auto", "M", "E"], default="auto",
                     help="výrobce sloupů: M = Sloupárna Majdalena, E = ELV Produkt (výchozí: podle výkresu)")
+    ap.add_argument("--stavajici", action="store_true",
+                    help="modelovat i stávající PB souvislé části (jinak jen projektované = nové PB)")
     ap.add_argument("--vse", action="store_true", help="všechny části vedení ve výkresu (jinak jen projektovaná)")
     ap.add_argument("--no-embed", action="store_true", help="nevkládat .glb do HTML")
     ap.add_argument("--no-install", action="store_true", help="neinstalovat LibreDWG automaticky")
@@ -817,11 +841,19 @@ def main(argv=None) -> int:
             w.log("Ve výkresu jsem nenašel žádné rozpětí vedení (vrstvy „Vedení … kV venkovní“ + bloky PB).")
             return 1
         w.log(f"      podpěrných bodů celkem {sum(1 for q in poles if q.spans)}, "
-              f"souvislých částí vedení {len(comps)}, modeluji {'všechny' if args.vse else 'projektovanou'} "
+              f"souvislých částí vedení {len(comps)}, vybrána {'všechny' if args.vse else 'část s projektem'} "
               f"({len(sel)} PB)")
         w.log("[3/4] Stavím 3D model vedení …")
         geo = Geo()
-        spans_sel, labels = build(poles, spans, sel, geo, region_cond, maker)
+        projected = None if args.stavajici else [i for i in sel if poles[i].new]
+        if projected is not None and not projected:
+            w.log("      ve výkresu nejsou označené nové PB – modeluji celou část vedení")
+            projected = None
+        if projected is not None:
+            w.log("      projektované PB: " + ", ".join(str(poles[i].num or "?") for i in projected)
+                  + "  (stávající síť jen naznačena začátkem vodičů)")
+        spans_sel, labels = build(poles, spans, sel, geo, region_cond, maker, projected)
+        sel = projected if projected is not None else sel
 
         # popisky do souřadnic glTF až po zápisu (známe posun počátku)
         w.log("[4/4] Zapisuji glTF a HTML …")
@@ -873,7 +905,7 @@ def main(argv=None) -> int:
             A, B = poles[s.a], poles[s.b]
             L = float(np.linalg.norm(A.xy - B.xy))
             print(f"  PB {A.num or '?':>3} – PB {B.num or '?':<3} {L:6.1f} m  {s.cond:<9} průvěs {s.sag:4.2f} m"
-                  f"  {'nové' if s.new else 'stávající'}")
+                  f"  {'nové' if s.new else 'stávající'}" + ("  (do stávající sítě – jen začátek vodičů)" if s.stub else ""))
         print()
         print(f"Model: {totals['triangles']:,} trojúhelníků, {len(geo.layer_info)} vrstev, "
               f"{time.time() - t0:.1f} s".replace(",", " "))
