@@ -153,7 +153,8 @@ DWG → DXF dělá LibreDWG zkompilovaná do WebAssembly (`@mlightcad/libredwg-w
     python tools/build_web.py VYSTUP      # stáhne libredwg-web a ezdxf, složí stránku do VYSTUP
 
 Výsledek (index.html, worker.js, viewer.html, libredwg-web.js/.wasm, pylib.json) stačí nahrát
-na libovolný statický hosting. Pyodide a numpy se stahují z cdn.jsdelivr.net.
+na libovolný statický hosting. Pyodide i numpy jsou přibalené (bez archivů ZIP/WHL, které stránky v Claude
+nepustí: knihovna Pythonu a balíčky jako JSON, binární moduly jako .wasm) – stránka nic nestahuje z cizích serverů.
 
 ## 3D model do ZWCADu / AutoCADu (DXF → DWG)
 

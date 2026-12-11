@@ -26,6 +26,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LIBREDWG_NPM = "@mlightcad/libredwg-web@0.9.11"
 EZDXF = "ezdxf==1.4.5"
+PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v0.28.3/full/"
+PYODIDE_CORE = ["pyodide.mjs", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]
+PYODIDE_PACKAGES = ["numpy", "pyparsing", "typing-extensions", "fonttools"]
 
 BOOT = r'''
 import json, os, shutil, sys, logging
@@ -113,11 +116,69 @@ def ezdxf_wheel(arg: str | None, tmp: Path) -> Path:
     return next(tmp.glob("ezdxf-*.whl"))
 
 
+def copy_pyodide(src: str | None, dst: Path) -> None:
+    """Pyodide + numpy & spol. do VYSTUP/pyodide/ – bez archivů ZIP/WHL, které stránky v Claude nepustí.
+
+    Knihovna Pythonu (python_stdlib.zip) a balíčky (wheel) se rozbalí do JSON s texty souborů;
+    binární rozšíření (.so = WebAssembly moduly) jdou jako samostatné .wasm soubory.
+    worker.js z nich v prohlížeči složí archiv knihovny a zapíše balíčky do souborového systému."""
+    import base64
+    import io
+    import urllib.request
+    dst.mkdir(parents=True, exist_ok=True)
+
+    def get(name: str) -> bytes:
+        if src and (Path(src) / name).is_file():
+            return (Path(src) / name).read_bytes()
+        with urllib.request.urlopen(PYODIDE_CDN + name) as r:
+            return r.read()
+
+    for n in ("pyodide.mjs", "pyodide.asm.js", "pyodide.asm.wasm", "pyodide-lock.json"):
+        (dst / n).write_bytes(get(n))
+
+    def unpack(data: bytes, prefix: str, texts: dict, bins: dict, so: dict) -> None:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for i in z.infolist():
+                if i.is_dir() or i.filename.endswith((".pyi", ".h", ".c", ".pxd", ".pyx")):
+                    continue
+                raw = z.read(i)
+                path = prefix + i.filename
+                if i.filename.endswith(".so"):
+                    name = f"so/{len(so):02d}.wasm"
+                    (dst / name).parent.mkdir(exist_ok=True)
+                    (dst / name).write_bytes(raw)
+                    so[path] = name
+                    continue
+                try:
+                    texts[path] = raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    bins[path] = base64.b64encode(raw).decode("ascii")
+
+    texts: dict = {}
+    bins: dict = {}
+    unpack(get("python_stdlib.zip"), "", texts, bins, {})
+    (dst / "stdlib.json").write_text(json.dumps({"files": texts, "b64": bins}, ensure_ascii=False), encoding="utf-8")
+
+    lock = json.loads((dst / "pyodide-lock.json").read_text(encoding="utf-8"))["packages"]
+    need, todo = set(), list(PYODIDE_PACKAGES)
+    while todo:
+        n = todo.pop()
+        if n not in need:
+            need.add(n)
+            todo += lock[n].get("depends", [])
+    texts, bins, so = {}, {}, {}
+    for n in sorted(need):
+        unpack(get(lock[n]["file_name"]), "/lib/", texts, bins, so)
+    (dst / "pkgs.json").write_text(json.dumps({"files": texts, "b64": bins, "so": so}, ensure_ascii=False),
+                                   encoding="utf-8")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--libredwg", help="složka s libredwg-web.js a libredwg-web.wasm")
     ap.add_argument("--ezdxf", help="wheel ezdxf (py3-none-any)")
+    ap.add_argument("--pyodide", help="složka se soubory Pyodide 0.28.3 (jinak stáhne z cdn.jsdelivr.net)")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -145,10 +206,13 @@ def main() -> int:
     (out / "pylib.json").write_text(json.dumps({"version": version, "boot": boot, "files": files},
                                                ensure_ascii=False), encoding="utf-8")
     w.write_html(Path(""), out / "viewer.html", "3D model", embed=False)
+    copy_pyodide(a.pyodide, out / "pyodide")
     for f in ("index.html", "worker.js"):
         shutil.copy(ROOT / "web" / f, out / f)
-    for p in sorted(out.iterdir()):
-        print(f"  {p.name:22s} {p.stat().st_size / 1024:8.0f} kB")
+    for p in sorted(out.rglob("*")):
+        if p.is_dir():
+            continue
+        print(f"  {str(p.relative_to(out)):60s} {p.stat().st_size / 1024:8.0f} kB")
     return 0
 
 

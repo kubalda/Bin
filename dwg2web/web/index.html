@@ -104,7 +104,7 @@ main iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   <section id="spans" hidden><h2>Rozpětí</h2><table><thead><tr><th>Úsek</th><th>Vodič</th><th class="n">Délka</th><th class="n">Průvěs</th></tr></thead><tbody></tbody></table></section>
 
   <details id="logbox"><summary>Výpis převodu</summary><pre id="log"></pre></details>
-  <p class="note" id="ver">Poprvé se stahuje asi 25 MB (Python, numpy, LibreDWG), pak je prohlížeč má v mezipaměti.</p>
+  <p class="note" id="ver">Poprvé se načítá asi 25 MB (Python, numpy, LibreDWG) – vše je součástí stránky, pak je prohlížeč má v mezipaměti.</p>
 </aside>
 
 <main id="main">
@@ -136,6 +136,10 @@ const fmt = (n, d = 1) => Number(n).toLocaleString('cs-CZ', { minimumFractionDig
 const remember = (id, prop) => { const el = $(id); try { const v = localStorage.getItem('dwg2web.' + id); if (v !== null) el[prop] = prop === 'checked' ? v === '1' : v; } catch (e) {} el.addEventListener('change', () => { try { localStorage.setItem('dwg2web.' + id, prop === 'checked' ? (el.checked ? '1' : '0') : el.value); } catch (e) {} }); };
 remember('mode', 'value'); remember('maker', 'value'); remember('existing', 'checked'); remember('all', 'checked');
 
+let lastMsg = Date.now(), lastStage = 'Připravuji převodník …';
+setInterval(() => {
+  if (!ready && !failed && Date.now() - lastMsg > 40000) { failed = 'zaseklo se to u kroku „' + lastStage.replace(/ …$/, '') + '“'; status('Načítání se zaseklo u kroku: ' + lastStage + '\nZkus stránku obnovit. Když to nepomůže, pošli mi tenhle text.', 'err'); }
+}, 2000);
 let ready = false, failed = '', pending = null, busy = false, frame = null, logLines = [], files = {}, downloads;
 const dlReady = (async () => { try { downloads = await window.claude?.use?.('downloads'); } catch (e) { downloads = null; } })();
 const status = (t, cls) => { const s = $('status'); s.textContent = t; s.className = 'status' + (cls ? ' ' + cls : ''); };
@@ -146,7 +150,8 @@ const worker = new Worker('worker.js', { type: 'module' });
 worker.onerror = (e) => { status('Převodník se nepodařilo spustit: ' + (e.message || 'chyba skriptu'), 'err'); };
 worker.onmessage = (e) => {
   const m = e.data;
-  if (m.stage) { status(m.stage + (pending ? ' – výkres ' + pending.name + ' čeká' : '')); pct(m.pct || 0); }
+  if (m.stage || m.step) lastMsg = Date.now();
+  if (m.stage) { lastStage = m.stage; status(m.stage + (pending ? ' – výkres ' + pending.name + ' čeká' : '')); pct(m.pct || 0); }
   if (m.log !== undefined) log(m.log);
   if (m.fatal) { failed = m.fatal; status('Převodník se nepodařilo připravit:\n' + m.fatal, 'err'); }
   if (m.ready) { ready = true; status('Připraveno – nahraj výkres.', 'ok'); pct(100); if (pending) { const f = pending; pending = null; start(f); } }
