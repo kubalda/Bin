@@ -79,6 +79,11 @@ Z výkresu čte:
   vybavení PB (Pařát III kotevní, rovinná odbočná, ONZ + úsekový odpínač, trafostanice),
 * rozpětí – polylinie `Vedení … kV venkovní` a čáry kreslené z PB do PB (nová odbočka).
 
+Značení PB podle KL A0201.201A: typ `JB l/F` z popisku (`10,5 m/20 kN`), barevné čelo vrcholu
+podle vrcholové síly (3 kN černá, 6 zelená, 10 červená, 12 žlutá, 15 modrá, 20 růžová,
+25 žlutá/červená), krycí hlavice, štítek 4,0 m od paty; rozměry d1/d2 a hloubka založení
+podle výrobce (Sloupárna Majdalena / ELV Produkt – z textu výkresu, nebo `--vyrobce M|E`).
+
 Model obsahuje jen vedení a jeho součásti: betonové sloupy JB, konzoly (rovinná lehká/těžká,
 Pařát III, odbočná, pro koncovky), podpěrné izolátory a kotevní řetězce, vodiče s průvěsem,
 úsekové odpínače, kabelové svody a sloupové trafostanice BTS. Rozměry podle katalogových listů

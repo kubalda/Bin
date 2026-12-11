@@ -41,10 +41,46 @@ import numpy as np  # noqa: E402
 # --------------------------------------------------------------------------
 # katalogové hodnoty
 # --------------------------------------------------------------------------
-# betonový sloup JB: vrcholová síla -> (d1 vrchol, d2 pata, hloubka uložení) [m]  (A0201.201A)
-POLE_TABLE = {3: (0.180, 0.317, 1.8), 6: (0.222, 0.347, 2.0), 10: (0.222, 0.347, 2.0),
-              12: (0.222, 0.347, 2.0), 15: (0.222, 0.347, 2.0), 20: (0.222, 0.347, 2.0),
-              25: (0.244, 0.378, 2.0)}
+# betonové sloupy JB (A0201.201A, str. 9): typ (l, F) -> výrobce -> (l skutečná, h založení, d1, d2) [m]
+#   M = Sloupárna Majdalena (region Východ), E = ELV Produkt (Morava)
+POLE_TABLE = {
+    (9.0, 3): {"M": (9.0, 1.6, .180, .302), "E": (9.1, 1.6, .180, .309)},
+    (9.0, 6): {"M": (9.0, 1.6, .222, .332), "E": (9.1, 1.6, .220, .349)},
+    (9.0, 10): {"M": (9.0, 1.8, .222, .332), "E": (9.1, 1.8, .220, .349)},
+    (9.0, 12): {"M": (9.0, 1.8, .222, .332), "E": (9.1, 2.0, .220, .349)},
+    (9.0, 15): {"M": (9.0, 1.8, .222, .332), "E": (9.1, 2.0, .220, .349)},
+    (9.0, 20): {"M": (9.0, 2.0, .222, .332), "E": (9.1, 2.0, .220, .349)},
+    (10.5, 3): {"M": (10.5, 1.8, .180, .317), "E": (10.6, 1.8, .180, .330)},
+    (10.5, 6): {"M": (10.5, 1.8, .222, .347), "E": (10.6, 2.0, .220, .370)},
+    (10.5, 10): {"M": (10.5, 2.0, .222, .347), "E": (10.6, 2.0, .220, .370)},
+    (10.5, 12): {"M": (10.5, 2.0, .222, .347), "E": (10.6, 2.0, .220, .370)},
+    (10.5, 15): {"M": (10.5, 2.0, .222, .347), "E": (10.6, 2.0, .220, .370)},
+    (10.5, 20): {"M": (10.5, 2.0, .222, .347), "E": (10.6, 2.0, .220, .370)},
+    (10.5, 25): {"M": (10.5, 2.0, .244, .378), "E": (10.6, 2.0, .250, .408)},
+    (12.0, 3): {"M": (12.0, 2.0, .180, .332), "E": (12.1, 2.0, .180, .352)},
+    (12.0, 6): {"M": (12.0, 2.0, .222, .363), "E": (12.1, 2.0, .220, .392)},
+    (12.0, 10): {"M": (12.0, 2.0, .222, .363), "E": (12.1, 2.0, .220, .392)},
+    (12.0, 12): {"M": (12.0, 2.0, .222, .363), "E": (12.1, 2.0, .220, .392)},
+    (12.0, 15): {"M": (12.0, 2.0, .222, .363), "E": (12.1, 2.0, .220, .392)},
+    (12.0, 20): {"M": (12.0, 2.0, .222, .363), "E": (12.1, 2.0, .220, .392)},
+    (13.5, 6): {"M": (13.5, 2.0, .222, .378), "E": (13.6, 2.0, .220, .413)},
+    (13.5, 10): {"M": (13.5, 2.0, .222, .378), "E": (13.6, 2.0, .220, .413)},
+}
+# barevné značení čela vrcholu sloupu podle jmenovité vrcholové síly (A0201.201A, pozn. 1)
+FORCE_COLORS = {3: [(20, 20, 20)], 6: [(0, 160, 70)], 10: [(230, 20, 20)], 12: [(255, 230, 0)],
+                15: [(20, 60, 220)], 20: [(235, 40, 140)], 25: [(255, 230, 0), (230, 20, 20)]}
+FORCE_COLOR_NAMES = {3: "černá", 6: "zelená", 10: "červená", 12: "žlutá", 15: "modrá", 20: "růžová",
+                     25: "žlutá/červená"}
+LABEL_FROM_FOOT = 4.0   # m – vzdálenost štítku (označení) od paty sloupu
+C_CAP = (25, 25, 28)    # krycí hlavice (plast)
+
+
+def pole_spec(length: float, force: int, maker: str):
+    """Rozměry sloupu z tabulky KL; nepřesný typ -> nejbližší (a poznámka)."""
+    key = min(POLE_TABLE, key=lambda k: (abs(k[0] - length) * 10 + abs(k[1] - force)))
+    return key, POLE_TABLE[key][maker]
+
+
 # vodiče AlFe: jmenovitý průřez Al -> (průřez celkem mm2, hmotnost kg/m, průměr m)  (A206.001N)
 CONDUCTORS = {25: (28.0, 0.098, 0.0068), 35: (40.1, 0.140, 0.0081), 42: (49.5, 0.172, 0.0090),
               50: (56.3, 0.196, 0.0096), 66: (77.0, 0.267, 0.0113), 70: (81.3, 0.284, 0.0117),
@@ -67,6 +103,7 @@ L_POLE_OLD, L_POLE_NEW = "VN – sloupy stávající", "VN – sloupy nové"
 L_KONZ, L_INS = "VN – konzoly", "VN – izolátory a řetězce"
 L_COND_OLD, L_COND_NEW = "VN – vodiče stávající", "VN – vodiče nové"
 L_US, L_TS, L_CABLE = "VN – úsekové odpínače", "VN – trafostanice BTS", "VN – kabelové svody"
+L_MARK = "VN – značení sloupů (čelo, hlavice, štítek)"
 
 
 # --------------------------------------------------------------------------
@@ -426,7 +463,7 @@ def unit(v):
     return v / n if n > 1e-12 else v
 
 
-def build(poles, spans, sel, geo: Geo, region_cond):
+def build(poles, spans, sel, geo: Geo, region_cond, maker: str = "M"):
     selset = set(sel)
     spans_sel = [i for i, s in enumerate(spans) if s.a in selset and s.b in selset]
     labels = []
@@ -445,18 +482,31 @@ def build(poles, spans, sel, geo: Geo, region_cond):
         if q.length is None:
             q.length, q.force = 10.5, (20 if q.ts else 10)
             q.notes.append("výška neuvedena – použito JB 10,5 m/%d kN" % q.force)
-        f = min(POLE_TABLE, key=lambda k: abs(k - (q.force or 10)))
-        d1, d2, emb = POLE_TABLE[f]
-        if q.length < 10:  # kratší sloupy
-            emb = 1.6
-        q.z_top = q.length - emb
-        d_ground = d2 + (d1 - d2) * emb / q.length
+        key, (l_real, emb, d1, d2) = pole_spec(q.length, q.force or 10, maker)
+        if key != (q.length, q.force):
+            q.notes.append(f"typ {q.length}/{q.force} není v KL – použit {key[0]}/{key[1]}")
+        q.z_top = l_real - emb
+        r_at = lambda z: (d2 + (d1 - d2) * (z + emb) / l_real) / 2   # noqa: E731
         xy = q.xy
-        base = np.array([xy[0], xy[1], 0.0])
-        top = np.array([xy[0], xy[1], q.z_top])
+        P3 = lambda z: np.array([xy[0], xy[1], z])                   # noqa: E731
         rgb = C_CONCRETE_PAINT if q.painted else C_CONCRETE
-        geo.cyl(L_POLE_NEW if q.new else L_POLE_OLD, rgb, base, top, d_ground / 2, d1 / 2, n=16)
+        lay = L_POLE_NEW if q.new else L_POLE_OLD
+        # dřík; čelo vrcholu (horních 0,25 m) v barvě podle vrcholové síly
+        band = 0.25
+        geo.cyl(lay, rgb, P3(0.0), P3(q.z_top - band), r_at(0.0), r_at(q.z_top - band), n=16)
+        cols = FORCE_COLORS.get(key[1], [rgb])
+        for k, col in enumerate(cols):
+            z0 = q.z_top - band + band * k / len(cols)
+            z1 = q.z_top - band + band * (k + 1) / len(cols)
+            geo.cyl(L_MARK, col, P3(z0), P3(z1), r_at(z0) + 0.002, r_at(z1) + 0.002, n=16)
+        # krycí hlavice (Ø D = d1 + 3 mm, V ≈ 60 mm)
+        geo.cyl(L_MARK, C_CAP, P3(q.z_top), P3(q.z_top + 0.06), d1 / 2 + 0.003, n=16)
+        # štítek s označením 4,0 m od paty (typ, výrobce, výrobní číslo)
+        zl = LABEL_FROM_FOOT - emb
+        rl = r_at(zl)
+        q.label_z = zl
         q.r_top = d1 / 2
+        q.spec = (key, l_real, emb, d1, d2)
 
         # směry rozpětí
         dirs = {}
@@ -488,8 +538,10 @@ def build(poles, spans, sel, geo: Geo, region_cond):
         q.frame = (np.append(along, 0.0), np.append(lat, 0.0))
         build_pole_equipment(q, geo)
 
+        geo.box(L_MARK, (235, 235, 230), P3(zl) + np.append(-lat, 0.0) * (rl + 0.004),
+                np.append(-lat, 0.0), np.append(along, 0.0), np.array([0, 0, 1.0]), 0.006, 0.12, 0.08)
         head = f"PB č. {q.num}" if q.num else "PB"
-        sub = [f"JB {q.length:.1f} m/{q.force} kN".replace(".", ",")]
+        sub = [f"JB {key[0]:g}/{key[1]} – čelo {FORCE_COLOR_NAMES.get(key[1], '?')}".replace(".", ",")]
         if q.new:
             sub.append("NOVÝ")
         if q.ts:
@@ -587,8 +639,6 @@ def build_pole_equipment(q: Pole, geo: Geo):
         geo.box(L_KONZ, C_STEEL, P(0, zb), along, lat, Z, 0.32, 0.32, 0.16)
         phases = [P(u, zb) for u in (-1.0, 0.0, 1.0)]
         # ochranné zakončení vrcholu
-    if kind != "bts":
-        geo.cyl(L_KONZ, C_STEEL, P(0, zt), P(0, zt + 0.03), q.r_top + 0.01, n=16)
 
     def hang(points, span_ids, anchor, layer=L_INS):
         """Izolátory: podpěrné (vodič nahoře) nebo kotevní řetězce ve směru rozpětí."""
@@ -726,6 +776,8 @@ def main(argv=None) -> int:
                                  description="3D model venkovního vedení VN z 2D výkresu trasy (DWG/DXF).")
     ap.add_argument("input", help="výkres trasy .dwg nebo .dxf")
     ap.add_argument("-o", "--output", default="vystup", help="výstupní adresář")
+    ap.add_argument("--vyrobce", choices=["auto", "M", "E"], default="auto",
+                    help="výrobce sloupů: M = Sloupárna Majdalena, E = ELV Produkt (výchozí: podle výkresu)")
     ap.add_argument("--vse", action="store_true", help="všechny části vedení ve výkresu (jinak jen projektovaná)")
     ap.add_argument("--no-embed", action="store_true", help="nevkládat .glb do HTML")
     ap.add_argument("--no-install", action="store_true", help="neinstalovat LibreDWG automaticky")
@@ -754,6 +806,12 @@ def main(argv=None) -> int:
         doc, _aud = w.load_dxf(dxf, tmp, rep)
         notes: list[str] = []
         poles, spans, region_cond = read_drawing(doc, notes)
+        maker = args.vyrobce
+        if maker == "auto":
+            alltxt = " ".join(_txt(e) for e in doc.modelspace().query("TEXT MTEXT"))
+            maker = "E" if ("ELV" in alltxt and "Majdalena" not in alltxt) else "M"
+            w.log("      výrobce sloupů: " + ("ELV Produkt" if maker == "E" else "Sloupárna Majdalena")
+                  + (" (podle textu ve výkresu)" if ("Majdalena" in alltxt or "ELV" in alltxt) else " (výchozí)"))
         sel, comps = pick_component(poles, spans, args.vse)
         if not sel:
             w.log("Ve výkresu jsem nenašel žádné rozpětí vedení (vrstvy „Vedení … kV venkovní“ + bloky PB).")
@@ -763,7 +821,7 @@ def main(argv=None) -> int:
               f"({len(sel)} PB)")
         w.log("[3/4] Stavím 3D model vedení …")
         geo = Geo()
-        spans_sel, labels = build(poles, spans, sel, geo, region_cond)
+        spans_sel, labels = build(poles, spans, sel, geo, region_cond, maker)
 
         # popisky do souřadnic glTF až po zápisu (známe posun počátku)
         w.log("[4/4] Zapisuji glTF a HTML …")
@@ -784,7 +842,7 @@ def main(argv=None) -> int:
         # ---- zpráva ----
         print()
         print("Podpěrné body:")
-        print(f"  {'č.':>4}  {'sloup':<16} {'stav':<10} {'konzola / výstroj':<58} poznámka")
+        print(f"  {'č.':>4}  {'sloup':<10} {'čelo vrcholu':<13} {'založení':<9} {'stav':<10} {'konzola / výstroj':<58} poznámka")
         for i in sorted(sel, key=lambda i: (poles[i].num is None, str(poles[i].num).zfill(4))):
             q = poles[i]
             vyb = {"rov_lehka": "rovinná lehká", "rov_tezka": "rovinná těžká", "parat": "Pařát III",
@@ -803,7 +861,10 @@ def main(argv=None) -> int:
             if q.cable and not q.ts:
                 extra.append("kabelový svod")
             s = vyb + (" + " + ", ".join(extra) if extra else "")
-            print(f"  {q.num or '?':>4}  JB {q.length:4.1f} m/{q.force:<2} kN  {'nový' if q.new else 'stávající':<10} "
+            key, l_real, emb, d1, d2 = q.spec
+            znac = f"JB {key[0]:g}/{key[1]}".replace(".", ",")
+            print(f"  {q.num or '?':>4}  {znac:<10} {FORCE_COLOR_NAMES.get(key[1], '?'):<13} h={emb:.1f} m  "
+                  f"{'nový' if q.new else 'stávající':<10} "
                   f"{s:<58} {'; '.join(q.notes)}".replace(".", ",", 1))
         print()
         print("Rozpětí:")
@@ -820,7 +881,9 @@ def main(argv=None) -> int:
         print(f"HTML:  {html}")
         (out / f"{src.stem}_vedeni3d.json").write_text(json.dumps({
             "poles": [{"num": poles[i].num, "x": float(poles[i].xy[0]), "y": float(poles[i].xy[1]),
-                       "length": poles[i].length, "force": poles[i].force, "new": poles[i].new,
+                       "length": poles[i].length, "force": poles[i].force,
+                       "oznaceni": "JB %g/%d" % poles[i].spec[0], "celo_vrcholu": FORCE_COLOR_NAMES.get(poles[i].spec[0][1]),
+                       "hloubka_zalozeni": poles[i].spec[2], "d1": poles[i].spec[3], "d2": poles[i].spec[4], "new": poles[i].new,
                        "konzoly": poles[i].konz, "kind": poles[i].kind, "us": poles[i].us, "ts": poles[i].ts,
                        "ts_name": poles[i].ts_name, "notes": poles[i].notes} for i in sel],
             "spans": [{"a": poles[spans[i].a].num, "b": poles[spans[i].b].num, "cond": spans[i].cond,
