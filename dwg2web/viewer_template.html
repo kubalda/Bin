@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root {
+    --bg: #1f2328; --panel: rgba(32, 36, 42, 0.92); --line: #3a4048;
+    --text: #e6e8eb; --muted: #9aa3ad; --accent: #4c9aff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); }
+  #view { position: fixed; inset: 0; }
+  #toolbar { position: fixed; top: 12px; left: calc(50% + 141px); transform: translateX(-50%); width: max-content;
+    display: flex; gap: 6px; padding: 6px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; z-index: 2; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); }
+  button, .toggle { background: #2c3239; color: var(--text); border: 1px solid var(--line);
+    border-radius: 7px; padding: 6px 11px; font: inherit; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px; user-select: none; }
+  button:hover, .toggle:hover { border-color: var(--accent); }
+  button:focus-visible, .toggle:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .toggle input { margin: 0; accent-color: var(--accent); }
+  .sep { width: 1px; background: var(--line); margin: 2px 2px; }
+  #panel { position: fixed; top: 12px; left: 12px; bottom: 12px; width: 270px; z-index: 3;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    display: flex; flex-direction: column; overflow: hidden; }
+  #panel h2 { font-size: 13px; margin: 0; padding: 10px 12px 6px; letter-spacing: .02em; }
+  #panel .head { display: flex; align-items: center; justify-content: space-between; padding-right: 8px; }
+  #panel .head button { padding: 3px 8px; font-size: 12px; }
+  #filter { margin: 0 10px 6px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line);
+    background: #1b1f24; color: var(--text); font: inherit; }
+  #layers { overflow: auto; flex: 1; padding: 0 6px 8px; }
+  .layer { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+  .layer:hover { background: #2a2f36; }
+  .layer .sw { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,.25); flex: none; }
+  .layer .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layer .ct { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .layer.off .nm { color: var(--muted); text-decoration: line-through; }
+  #info { border-top: 1px solid var(--line); padding: 8px 12px; color: var(--muted); font-size: 12px; }
+  #info b { color: var(--text); font-weight: 600; }
+  #info details summary { cursor: pointer; color: var(--text); margin-top: 4px; }
+  #info table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  #info td { padding: 1px 0; } #info td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  #hint { position: fixed; right: 12px; bottom: 12px; z-index: 2; color: var(--muted); font-size: 12px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 5;
+    background: var(--bg); color: var(--muted); font-size: 15px; }
+  #loading.err { color: #ff8b8b; white-space: pre-wrap; padding: 24px; text-align: center; }
+  #panelBtn { display: none; }
+  @media (max-width: 760px) {
+    #panel { width: auto; right: 12px; top: auto; height: 45%; display: none; }
+    #panel.open { display: flex; }
+    #panelBtn { display: inline-flex; }
+    #toolbar { top: 8px; left: 50%; width: auto; }
+    #hint { display: none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="loading">Načítám 3D model…</div>
+<div id="toolbar">
+  <button id="panelBtn" title="Vrstvy">☰ Vrstvy</button>
+  <button id="btnTop" title="Pohled shora (T)">Pohled shora</button>
+  <button id="btnIso" title="Izometrie (I)">Izometrie</button>
+  <button id="btnFit" title="Zobrazit celý model (F)">Celý model</button>
+  <span class="sep"></span>
+  <label class="toggle"><input type="checkbox" id="tShadows" checked> Stíny</label>
+  <label class="toggle"><input type="checkbox" id="tEdges"> Hrany</label>
+  <label class="toggle"><input type="checkbox" id="tLines" checked> Čáry</label>
+  <label class="toggle"><input type="checkbox" id="tGround" checked> Podlaha</label>
+</div>
+<aside id="panel">
+  <div class="head"><h2>Vrstvy</h2>
+    <span><button id="allOn">Vše</button> <button id="allOff">Nic</button></span></div>
+  <input id="filter" type="search" placeholder="Hledat vrstvu…" aria-label="Hledat vrstvu">
+  <div id="layers"></div>
+  <div id="info"></div>
+</aside>
+<div id="hint">Levé tlačítko: otáčení · kolečko: zoom · pravé tlačítko: posun</div>
+
+<script id="glb-data" type="application/octet-stream">__GLB_BASE64__</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const GLB_URL = "__GLB_URL__";
+const $ = (id) => document.getElementById(id);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('view').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a2f36);
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1e6);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.12;
+controls.screenSpacePanning = true;
+controls.zoomToCursor = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3f46, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+scene.add(sun, sun.target);
+
+let model, box, size = 1, center = new THREE.Vector3(), ground, grid;
+const layerNodes = [];
+
+async function loadGLB() {
+  const b64 = $('glb-data').textContent.trim();
+  if (b64) {
+    const res = await fetch('data:application/octet-stream;base64,' + b64);
+    return res.arrayBuffer();
+  }
+  const res = await fetch(GLB_URL);
+  if (!res.ok) throw new Error('Nelze načíst ' + GLB_URL + ' (' + res.status + ')');
+  return res.arrayBuffer();
+}
+
+function setup(gltf) {
+  model = gltf.scene;
+  const meshes = [];
+  model.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  const backMats = new Map();
+  for (const o of meshes) {
+    // smooth shading for curved surfaces, sharp edges above 35°
+    o.geometry = toCreasedNormals(o.geometry, THREE.MathUtils.degToRad(35));
+    o.castShadow = o.receiveShadow = true;
+    const m = o.material;
+    m.side = THREE.FrontSide;
+    m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1;
+    // DXF faces have no reliable orientation: draw the back side with its own
+    // (flipped) normals, so lighting and shadow normal bias work on both sides
+    if (!backMats.has(m)) {
+      const b = m.clone();
+      b.side = THREE.BackSide;
+      backMats.set(m, b);
+    }
+    const back = new THREE.Mesh(o.geometry, backMats.get(m));
+    back.castShadow = back.receiveShadow = true;
+    back.userData.isBack = true;
+    o.add(back);
+  }
+  scene.add(model);
+  const ex = (gltf.parser.json.scenes[0] || {}).extras || {};
+  box = new THREE.Box3().setFromObject(model);
+  if (ex.view_box) box = new THREE.Box3(new THREE.Vector3(...ex.view_box.min), new THREE.Vector3(...ex.view_box.max));
+  box.getCenter(center);
+  size = Math.max(box.getSize(new THREE.Vector3()).length(), 1e-6);
+
+  camera.near = size / 2000;
+  camera.far = size * 50;
+  camera.updateProjectionMatrix();
+
+  // sun + shadow camera around the model
+  sun.position.copy(center).add(new THREE.Vector3(0.55, 1.0, 0.35).normalize().multiplyScalar(size * 1.2));
+  sun.target.position.copy(center);
+  const sc = sun.shadow.camera;
+  sc.left = sc.bottom = -size * 0.6;
+  sc.right = sc.top = size * 0.6;
+  sc.near = size * 0.05;
+  sc.far = size * 3;
+  sc.updateProjectionMatrix();
+  // texel size of the shadow map in world units -> bias against shadow acne
+  const texel = (size * 1.2) / sun.shadow.mapSize.x;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = texel * 2.5;
+
+  // ground with shadow + grid
+  const gy = box.min.y - size * 0.002;
+  ground = new THREE.Mesh(new THREE.PlaneGeometry(size * 4, size * 4),
+                          new THREE.ShadowMaterial({ opacity: 0.35 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(center.x, gy, center.z);
+  ground.receiveShadow = true;
+  scene.add(ground);
+  const step = Math.pow(10, Math.floor(Math.log10(size / 4)));
+  const divisions = Math.min(400, Math.round(size * 3 / step));
+  grid = new THREE.GridHelper(step * divisions, divisions, 0x555c66, 0x3a4048);
+  grid.position.set(center.x, gy, center.z);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.5;
+  scene.add(grid);
+
+  buildLayerPanel();
+  buildInfo(gltf);
+  setView('iso', false);
+}
+
+function buildLayerPanel() {
+  const root = model.children.length === 1 && !model.children[0].userData.layer ? model.children[0] : model;
+  root.traverse((o) => { if (o.userData && o.userData.layer !== undefined && o !== root) layerNodes.push(o); });
+  layerNodes.sort((a, b) => a.userData.layer.localeCompare(b.userData.layer, 'cs'));
+  const list = $('layers');
+  for (const node of layerNodes) {
+    const d = node.userData;
+    node.visible = d.visible !== false;
+    const row = document.createElement('label');
+    row.className = 'layer' + (node.visible ? '' : ' off');
+    row.innerHTML = `<input type="checkbox" ${node.visible ? 'checked' : ''}>
+      <span class="sw" style="background:${d.color}"></span>
+      <span class="nm"></span><span class="ct"></span>`;
+    row.querySelector('.nm').textContent = d.layer;
+    row.querySelector('.nm').title = d.layer;
+    const parts = [];
+    if (d.triangles) parts.push(d.triangles.toLocaleString('cs') + ' △');
+    if (d.segments) parts.push(d.segments.toLocaleString('cs') + ' ╱');
+    row.querySelector('.ct').textContent = parts.join(' ');
+    row.querySelector('.ct').title = 'trojúhelníky / úsečky';
+    const cb = row.querySelector('input');
+    cb.addEventListener('change', () => { node.visible = cb.checked; row.classList.toggle('off', !cb.checked); });
+    row.dataset.name = d.layer.toLowerCase();
+    node.userData.checkbox = cb;
+    node.userData.row = row;
+    list.appendChild(row);
+  }
+  const setAll = (v) => layerNodes.forEach((n) => {
+    if (n.userData.row.style.display === 'none') return;
+    n.visible = v; n.userData.checkbox.checked = v; n.userData.row.classList.toggle('off', !v);
+  });
+  $('allOn').onclick = () => setAll(true);
+  $('allOff').onclick = () => setAll(false);
+  $('filter').addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase();
+    for (const n of layerNodes) n.userData.row.style.display = n.userData.row.dataset.name.includes(q) ? '' : 'none';
+  });
+}
+
+function buildInfo(gltf) {
+  const ex = (gltf.parser.json.scenes[0] || {}).extras || {};
+  const fmt = (n) => Number(n || 0).toLocaleString('cs');
+  const rows = (obj) => Object.entries(obj || {}).sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `<tr><td>${k.replace(/</g, '&lt;')}</td><td>${fmt(v)}</td></tr>`).join('');
+  const failed = Object.keys(ex.failed || {}).length;
+  $('info').innerHTML = `<div><b>${(ex.source || '').replace(/</g, '&lt;')}</b></div>
+    <div>${ex.dwg_version || ''}</div>
+    <div>${fmt(ex.triangles)} trojúhelníků · ${fmt(ex.segments)} úseček · ${layerNodes.length} vrstev</div>
+    <details><summary>Načtené objekty</summary><table>${rows(ex.loaded)}</table></details>
+    ${ex.outliers ? `<div>${fmt(ex.outliers)} objektů daleko mimo model (pohled je ignoruje)</div>` : ''}
+    ${failed ? `<details><summary>Nenačteno (${failed} typů)</summary><table>${rows(ex.failed)}</table></details>` : ''}`;
+}
+
+// ---- views --------------------------------------------------------------
+let anim = null;
+function setView(kind, animate = true) {
+  if (!box) return;
+  const fov = THREE.MathUtils.degToRad(camera.fov);
+  const radius = size / 2;
+  const dist = radius / Math.sin(Math.min(fov, fov * camera.aspect) / 2) * 1.05;
+  let dir;
+  if (kind === 'top') dir = new THREE.Vector3(0, 1, 0.0001);            // looking down, north up
+  else if (kind === 'iso') dir = new THREE.Vector3(1, 1, 1);           // SE isometric (AutoCAD)
+  else dir = camera.position.clone().sub(controls.target);              // fit: keep direction
+  dir.normalize();
+  const toPos = center.clone().add(dir.multiplyScalar(dist));
+  const toTarget = center.clone();
+  if (!animate) { camera.position.copy(toPos); controls.target.copy(toTarget); controls.update(); return; }
+  anim = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), p1: toPos, q1: toTarget };
+}
+function stepAnim(now) {
+  if (!anim) return;
+  let t = Math.min(1, (now - anim.t0) / 450);
+  const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  camera.position.lerpVectors(anim.p0, anim.p1, e);
+  controls.target.lerpVectors(anim.q0, anim.q1, e);
+  if (t >= 1) anim = null;
+}
+
+// ---- toggles ------------------------------------------------------------
+$('btnTop').onclick = () => setView('top');
+$('btnIso').onclick = () => setView('iso');
+$('btnFit').onclick = () => setView('fit');
+$('panelBtn').onclick = () => $('panel').classList.toggle('open');
+$('tShadows').onchange = (e) => {
+  renderer.shadowMap.enabled = e.target.checked;
+  sun.castShadow = e.target.checked;
+  if (ground) ground.visible = e.target.checked && $('tGround').checked;
+  scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+};
+$('tGround').onchange = (e) => {
+  if (grid) grid.visible = e.target.checked;
+  if (ground) ground.visible = e.target.checked && $('tShadows').checked;
+};
+$('tLines').onchange = (e) => {
+  model && model.traverse((o) => { if (o.isLineSegments && !o.userData.isEdge) o.visible = e.target.checked; });
+};
+let edgesBuilt = false;
+$('tEdges').onchange = (e) => {
+  if (!model) return;
+  if (!edgesBuilt) {
+    edgesBuilt = true;
+    const mat = new THREE.LineBasicMaterial({ color: 0x111418, transparent: true, opacity: 0.7 });
+    const meshes = [];
+    model.traverse((o) => { if (o.isMesh && !o.userData.isBack) meshes.push(o); });
+    for (const m of meshes) {
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 30), mat);
+      edges.userData.isEdge = true;
+      m.add(edges);
+    }
+  }
+  model.traverse((o) => { if (o.userData.isEdge) o.visible = e.target.checked; });
+};
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 't' || e.key === 'T') setView('top');
+  if (e.key === 'i' || e.key === 'I') setView('iso');
+  if (e.key === 'f' || e.key === 'F') setView('fit');
+});
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+controls.addEventListener('start', () => { anim = null; });
+
+renderer.setAnimationLoop((now) => {
+  stepAnim(now);
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+try {
+  const buf = await loadGLB();
+  const gltf = await new GLTFLoader().parseAsync(buf, '');
+  setup(gltf);
+  $('loading').remove();
+  window.__viewerReady = true;
+} catch (err) {
+  console.error(err);
+  const el = $('loading');
+  el.classList.add('err');
+  el.textContent = 'Model se nepodařilo načíst:\n' + (err && err.message ? err.message : err);
+  window.__viewerError = String(err);
+}
+</script>
+</body>
+</html>
