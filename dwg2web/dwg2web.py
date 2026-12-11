@@ -45,6 +45,10 @@ LIBREDWG_URL = (
     f"{LIBREDWG_VERSION}/libredwg-{LIBREDWG_VERSION}.tar.xz"
 )
 LIBREDWG_GIT = "https://github.com/LibreDWG/libredwg.git"
+LIBREDWG_WIN64 = (
+    f"https://github.com/LibreDWG/libredwg/releases/download/"
+    f"{LIBREDWG_VERSION}/libredwg-{LIBREDWG_VERSION}-win64.zip"
+)
 LOCAL_PREFIX = Path(
     os.environ.get("DWG2WEB_HOME", Path.home() / ".local" / "share" / "dwg2web")
 ) / f"libredwg-{LIBREDWG_VERSION}"
@@ -56,11 +60,17 @@ DWG_VERSIONS = {
 }
 
 
+# Windows: externí programy (dwg2dxf.exe) spouštět bez černého okna konzole
+NO_WINDOW = {"creationflags": 0x08000000} if os.name == "nt" else {}
+
+
 def log(msg: str = "") -> None:
     print(msg, flush=True)
 
 
 def ensure_python_deps() -> None:
+    if getattr(sys, "frozen", False):   # zabalený program (.exe) má vše v sobě
+        return
     missing = []
     for mod in ("ezdxf", "numpy"):
         try:
@@ -79,13 +89,35 @@ def find_dwg2dxf() -> str | None:
     env = os.environ.get("DWG2DXF")
     if env and Path(env).is_file():
         return env
+    # přibalený LibreDWG (samostatná verze pro Windows: libredwg/dwg2dxf.exe vedle programu)
+    for base in (HERE, Path(sys.executable).resolve().parent):
+        for name in ("dwg2dxf.exe", "dwg2dxf"):
+            cand = base / "libredwg" / name
+            if cand.is_file():
+                return str(cand)
     exe = shutil.which("dwg2dxf")
     if exe:
         return exe
-    local = LOCAL_PREFIX / "bin" / "dwg2dxf"
-    if local.is_file():
-        return str(local)
+    for local in (LOCAL_PREFIX / "bin" / "dwg2dxf", LOCAL_PREFIX / "dwg2dxf.exe"):
+        if local.is_file():
+            return str(local)
     return None
+
+
+def install_libredwg_windows() -> bool:
+    """Windows: stáhne hotové binárky LibreDWG (win64.zip z GitHub release)."""
+    import zipfile
+    LOCAL_PREFIX.mkdir(parents=True, exist_ok=True)
+    zpath = LOCAL_PREFIX / "libredwg-win64.zip"
+    log(f"  stahuji {LIBREDWG_WIN64} …")
+    if not _download(LIBREDWG_WIN64, zpath):
+        return False
+    with zipfile.ZipFile(zpath) as z:
+        for n in z.namelist():
+            if "/" not in n.rstrip("/") and n.lower().endswith((".exe", ".dll")):
+                (LOCAL_PREFIX / n).write_bytes(z.read(n))
+    zpath.unlink(missing_ok=True)
+    return (LOCAL_PREFIX / "dwg2dxf.exe").is_file()
 
 
 def _run(cmd, cwd=None, logfile=None, timeout=None) -> bool:
@@ -186,6 +218,10 @@ def ensure_dwg2dxf(allow_install: bool = True) -> str:
     if not allow_install:
         raise SystemExit("dwg2dxf (LibreDWG) není nainstalovaný a instalace je zakázaná (--no-install).")
     log("LibreDWG (dwg2dxf) nebyl nalezen – instaluji …")
+    if os.name == "nt":
+        if install_libredwg_windows():
+            return str(LOCAL_PREFIX / "dwg2dxf.exe")
+        raise SystemExit("LibreDWG pro Windows se nepodařilo stáhnout: " + LIBREDWG_WIN64)
     if install_libredwg_package():
         exe = find_dwg2dxf()
         if exe:
@@ -204,13 +240,14 @@ def ensure_dwg2dxf(allow_install: bool = True) -> str:
 def read_acis_via_json(dwg2dxf: str, dwg: Path, tmpdir: Path) -> dict[int, object]:
     """ACIS data of solids from ``dwgread -O JSON`` (LibreDWG decodes SAT/SAB of
     DWG R13-2010 there, but dwg2dxf does not always write it to the DXF)."""
-    exe = Path(dwg2dxf).with_name("dwgread")
+    exe = Path(dwg2dxf).with_name("dwgread.exe" if dwg2dxf.lower().endswith(".exe") else "dwgread")
     exe = str(exe) if exe.is_file() else shutil.which("dwgread")
     if not exe:
         return {}
     js = tmpdir / "acis.json"
     try:
-        subprocess.run([exe, "-O", "JSON", "-o", str(js), str(dwg)], capture_output=True, timeout=1800)
+        subprocess.run([exe, "-O", "JSON", "-o", str(js), str(dwg)], capture_output=True, timeout=1800,
+                       **NO_WINDOW)
         data = json.loads(js.read_bytes().decode("utf-8", errors="replace"))
     except Exception:  # noqa: BLE001
         return {}
@@ -243,7 +280,7 @@ def dwg_to_dxf(dwg2dxf: str, dwg: Path, dxf: Path, as_version: str | None = None
         cmd += ["--as", as_version]
     cmd += ["-o", str(dxf), str(dwg)]
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=1800)
+        r = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=1800, **NO_WINDOW)
     except subprocess.TimeoutExpired:
         return False, "časový limit dwg2dxf vypršel"
     msgs = (r.stderr or "") + (r.stdout or "")
@@ -796,6 +833,13 @@ def write_html(glb: Path, html: Path, title: str, embed: bool) -> None:
     else:
         data = ""
         src = glb.name
+    bundle = HERE / "viewer_bundle.js"
+    if bundle.is_file():
+        # offline: three.js + kód prohlížeče přímo v HTML (bez CDN)
+        js = bundle.read_text(encoding="utf-8")
+        template = re.sub(r'<script type="importmap">.*?</script>\n', "", template, count=1, flags=re.S)
+        template = re.sub(r'(<script type="module">\n).*?(</script>)',
+                          lambda m: m.group(1) + js + "\n" + m.group(2), template, count=1, flags=re.S)
     out = (template.replace("__TITLE__", _html_escape(title))
            .replace("__GLB_URL__", src)
            .replace("__GLB_BASE64__", data))

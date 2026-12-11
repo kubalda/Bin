@@ -1,0 +1,92 @@
+# Sestaví samostatný program dwg2web pro Windows (dwg2web.exe + LibreDWG, bez instalace Pythonu).
+# Výsledek: artefakt „dwg2web-windows“ (ZIP) u běhu workflow a release „dwg2web-windows“.
+name: dwg2web – Windows program
+
+on:
+  push:
+    paths:
+      - "dwg2web/**"
+      - ".github/workflows/dwg2web-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  LIBREDWG_VERSION: "0.13.3"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Python balíčky
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller ezdxf numpy pywebview
+
+      - name: LibreDWG pro Windows
+        run: |
+          $url = "https://github.com/LibreDWG/libredwg/releases/download/$env:LIBREDWG_VERSION/libredwg-$env:LIBREDWG_VERSION-win64.zip"
+          Invoke-WebRequest $url -OutFile libredwg.zip
+          Expand-Archive libredwg.zip -DestinationPath libredwg_zip
+          New-Item -ItemType Directory -Force libredwg | Out-Null
+          Get-ChildItem libredwg_zip -File | Where-Object { $_.Extension -in ".exe", ".dll" } | Copy-Item -Destination libredwg
+          Get-ChildItem libredwg | Format-Table Name, Length
+
+      - name: PyInstaller
+        working-directory: dwg2web
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name dwg2web `
+            --add-data "viewer_template.html;." --add-data "viewer_bundle.js;." `
+            --hidden-import dwg2web --hidden-import trasa3d --hidden-import dwg_acds --hidden-import acis_tess `
+            --collect-all ezdxf --collect-all webview `
+            app.py
+          Copy-Item -Recurse ..\libredwg dist\dwg2web\libredwg
+          Copy-Item README.md dist\dwg2web\README.md
+
+      - name: Test (převod bez okna)
+        working-directory: dwg2web
+        run: |
+          python tests/make_trasa_test.py "$env:RUNNER_TEMP\trasa_test.dxf"
+          $exe = (Resolve-Path "dist\dwg2web\dwg2web.exe").Path
+          # program je okenní (bez konzole) -> čekat na dokončení přes Start-Process -Wait
+          $p1 = Start-Process $exe -ArgumentList "--cli", "tests\data\3D_model.dwg", "-o", "`"$env:RUNNER_TEMP\out_model`"" -Wait -PassThru
+          $p2 = Start-Process $exe -ArgumentList "--cli", "`"$env:RUNNER_TEMP\trasa_test.dxf`"", "-o", "`"$env:RUNNER_TEMP\out_trasa`"" -Wait -PassThru
+          "exit codes: $($p1.ExitCode) $($p2.ExitCode)"
+          Get-Content "$env:RUNNER_TEMP\out_model\dwg2web.log", "$env:RUNNER_TEMP\out_trasa\dwg2web.log" -ErrorAction SilentlyContinue
+          Get-ChildItem "$env:RUNNER_TEMP\out_model", "$env:RUNNER_TEMP\out_trasa" | Format-Table Name, Length
+          if (-not (Test-Path "$env:RUNNER_TEMP\out_model\3D_model.html")) { throw "3D model z DWG se nevytvořil" }
+          if (-not (Test-Path "$env:RUNNER_TEMP\out_trasa\trasa_test_vedeni3d.html")) { throw "3D vedení z trasy se nevytvořilo" }
+          if ((Get-Item "$env:RUNNER_TEMP\out_model\3D_model.glb").Length -lt 10000) { throw "GLB je podezřele malý" }
+
+      - name: ZIP
+        run: Compress-Archive -Path dwg2web\dist\dwg2web -DestinationPath dwg2web-windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dwg2web-windows
+          path: dwg2web\dist\dwg2web
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: dwg2web-windows
+          name: dwg2web – program pro Windows
+          prerelease: true
+          files: dwg2web-windows.zip
+          body: |
+            Samostatný program dwg2web pro Windows 10/11 – nic se neinstaluje.
+            1. Stáhněte dwg2web-windows.zip a rozbalte.
+            2. Spusťte dwg2web\dwg2web.exe.
+            3. Přetáhněte výkres (DWG/DXF) do okna – vznikne 3D model.
+            Výsledky se ukládají do Dokumenty\dwg2web-vystupy.
+            Sestaveno z větve ${{ github.ref_name }} (${{ github.sha }}).

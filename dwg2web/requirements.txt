@@ -1,2 +1,3 @@
 ezdxf>=1.1
 numpy
+pywebview  # volitelné: okno programu (app.py)

@@ -62,6 +62,20 @@ uvedené zvlášť.
    zalomené texty), a objekty daleko od modelu (chybná data) ignoruje při
    nastavení kamery.
 
+## Program pro Windows (bez instalace)
+
+Samostatný program `dwg2web.exe` sestavuje GitHub Actions (workflow *dwg2web – Windows program*):
+v repozitáři **Releases → dwg2web – program pro Windows** stáhněte `dwg2web-windows.zip`,
+rozbalte a spusťte `dwg2web\dwg2web.exe`. Otevře se okno programu; výkres (DWG/DXF) do něj
+přetáhněte nebo vyberte – program sám pozná 2D trasu vedení (→ 3D vedení, jen projektovaná
+část) nebo 3D výkres (→ 3D model). Výsledek se zobrazí hned v okně a uloží do
+`Dokumenty\dwg2web-vystupy\<výkres>\` (HTML lze poslat komukoli – funguje i bez internetu).
+Nic se neinstaluje (LibreDWG i three.js jsou součástí), výkres se nikam neodesílá.
+Potřebuje Windows 10/11 (WebView2 je jejich součástí).
+
+Bez Windows verze: `python app.py` (okno přes `pywebview`, jinak stránka v prohlížeči),
+převod bez okna: `python app.py --cli výkres.dwg -o složka`.
+
 ## trasa3d – 3D vedení z 2D výkresu trasy
 
 `trasa3d.py` postaví 3D model venkovního vedení VN z běžného půdorysného výkresu
