@@ -24,7 +24,7 @@ import csv
 import re
 import sys
 from copy import copy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import openpyxl
@@ -228,7 +228,7 @@ def hodnota_vlastnosti(skupina, nazev, prvek, mapa, projekt, trida, faze_projekt
 def sestav_bloky(prvky, projekt, mapovani, dss: DSS, kontrola: Kontrola):
     faze = str(projekt.get("fáze projektu") or "DSP").strip().upper()
     so = str(projekt.get("ps/so/io") or "").strip()
-    bloky, citace = [], {}
+    bloky, citace, hlaseno = [], {}, set()
 
     for prvek in prvky:
         jmeno = str(prvek.get("prvek")).strip()
@@ -237,12 +237,23 @@ def sestav_bloky(prvky, projekt, mapovani, dss: DSS, kontrola: Kontrola):
             kontrola("CHYBA", jmeno, "prvek není v mapovani_prvku.csv – přeskočen")
             continue
         trida = dss.najdi(mapa["List DSŽS"], mapa["Skupina elementů DSŽS"], mapa["Typ elementu DSŽS"])
+        if not trida and mapa.get("Vzor DSŽS"):
+            # prvek, který v DSŽS není: doplní se jako element dodavatele podle vzoru
+            vzor_list, _, vzor_typ = str(mapa["Vzor DSŽS"]).partition("|")
+            vzor = dss.najdi(vzor_list.strip(), None, vzor_typ.strip())
+            if vzor:
+                trida = replace(vzor, list_dss=mapa["List DSŽS"], skupina=mapa["Skupina elementů DSŽS"],
+                                typ=mapa["Typ elementu DSŽS"], cci=[None, None, None] + list(vzor.cci[3:]))
+                if jmeno not in hlaseno:
+                    kontrola("INFO", jmeno, f"v DSŽS není – doplněn jako „{trida.typ}“ "
+                                            f"(Elementy doplněné dodavatelem) podle vzoru {vzor.list_dss} / {vzor.typ}")
         if not trida:
             kontrola("CHYBA", jmeno, f"v DSŽS nenalezen typ „{mapa['Typ elementu DSŽS']}“ – přeskočen")
             continue
-        if norm(mapa.get("Shoda")) != "přesná":
+        if norm(mapa.get("Shoda")) not in ("přesná", "doplněno") and jmeno not in hlaseno:
             kontrola("OVĚŘIT", jmeno, f"přiřazení k DSŽS je jen návrh: {trida.list_dss} / {trida.skupina} / "
                                       f"{trida.typ}. {mapa.get('Poznámka') or ''}".strip())
+        hlaseno.add(jmeno)
         if trida.presnost.get(faze) == "-":
             kontrola("POZOR", jmeno, f"DSŽS pro fázi {faze} tento element nevyžaduje (přesnost „-“)")
 
@@ -338,8 +349,10 @@ def zapis_list(wb, nazev_listu, bloky, sirky_sloupcu):
 
 def kontrola_hodnot(bloky, projekt, kontrola: Kontrola):
     zastupne = {str(projekt.get(k)) for k in ("výrobce", "staničení", "datum výroby") if projekt.get(k)}
+    if prazdne(projekt.get("reference")):
+        kontrola("DOPLNIT", "Projekt", "Reference (odkaz do ProjectWise) – doplní projektant do listu Projekt")
     for b in bloky:
-        prazdna = [n.strip() for _sk, n, h in b.vlastnosti if prazdne(h)]
+        prazdna = [n.strip() for sk, n, h in b.vlastnosti if prazdne(h) and not (sk == "I1" and norm(n) == "reference")]
         if prazdna:
             kontrola("DOPLNIT", b.nazev, "prázdné: " + ", ".join(prazdna))
         zast = [n.strip() for _sk, n, h in b.vlastnosti if str(h) in zastupne]
