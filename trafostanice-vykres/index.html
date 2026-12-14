@@ -675,7 +675,7 @@ const VNR = {
   safering: {un:38.5, n:'SafeRing 36 kompaktní (ABB), 38,5 kV', kl:'B503.002L', h:1.70, d:.90, wf:.44, reg:['vychod'], max:4, sap:{2:'1002852350 (K-)T, ZMP DPB01', 3:'1002852360 KKT, ZMP DPB10', 4:'1002852370 KKKT, ZMP DPB11'}},
 };
 // pojistky VN VVT-D3 – doporučené přiřazení k výkonu transformátoru (KL B505.001E–003F)
-const POJ = {22: {50:4, 100:6, 160:10, 250:16, 400:20, 630:25, 1000:50}, 10: {50:6, 100:10, 160:20, 250:25, 400:40, 630:63, 1000:80}, 35: {100:6, 160:6, 250:10, 400:16, 630:20, 1000:32}};
+const POJ = {22: {50:4, 100:6, 160:10, 250:16, 400:20, 630:25, 800:40, 1000:50, 1250:63, 1600:63, 2000:80}, 10: {50:6, 100:10, 160:20, 250:25, 400:40, 630:63, 800:80, 1000:80, 1250:100}, 35: {100:6, 160:6, 250:10, 400:16, 630:20, 1000:32}};
 function pojistka(s){ return (POJ[s.kv] || POJ[22])[s.kva] || ''; }
 const POJKL = {10:'B505.002F', 22:'B505.002F', 35:'B505.003F'};
 // jištění nn – KL B504 (osazení podle výkonu DTR), B506 (pojistky gTr / gG), B507 (jističe 3VA s ETU345), B508 (lištové odpínače)
