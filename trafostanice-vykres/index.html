@@ -173,10 +173,22 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 // ------------------------------------------------------------------ výběr prvků (jako výběr postavy ve hře)
 const TYPES = {b:'DTS jednosloupová', p:'DTS stožárová', k:'DTS kompaktní betonová (kiosková)', z:'DTS zděná s kobkami', u:'Úsekový odpínač jednosloupový', q:'Úsekový odpínač na stožáru'};
 const READY = {b:1, p:1, k:1, z:1};
-const KVA = [50, 100, 160, 250, 400, 630, 1000];
+// silové transformátory vn/nn – KL D510 (Ekodesign 2, Al vinutí, hermetizované, RAL 7033); d: [délka, šířka, výška mm, hmotnost kg, P0 W, Pk W, LWA dB, rozchod koleček mm]
+const DTR = {"lemi1022":{"vyr":"LEMI TRAFO (10/22 kV přepínatelný)","kl":"D510.101E","kv":[10,22],"reg":["zapad","sever","stred","vychod","morava"],"sap":{"50":{"0,42":["1004374290","TM2 50-10/22, ECD2"],"0,4":["1004374310","TM2 50-10/22, ECD2"]},"100":{"0,42":["1004374320","TM2 100-10/22, ECD2"],"0,4":["1004374330","TM2 100-10/22, ECD2"]},"160":{"0,42":["1004374340","TM2 160-10/22, ECD2"],"0,4":["1004374350","TM2 160-10/22, ECD2"]},"250":{"0,42":["1004374360","TM2 250-10/22, ECD2"],"0,4":["1004374370","TM2 250-10/22, ECD2"]},"400":{"0,42":["1004374380","TM2 400-10/22, ECD2"],"0,4":["1004374390","TM2 400-10/22, ECD2"]},"630":{"0,42":["1004374400","TM2 630-10/22, ECD2"],"0,4":["1004374410","TM2 630-10/22, ECD2"]}},"d":{"50":[1000,750,1300,800,93,825,47,520],"100":[1100,850,1450,950,149,1375,47,520],"160":[1200,1000,1480,1100,217,1925,49,520],"250":[1300,1000,1550,1450,310,2585,52,520],"400":[1400,1050,1650,1900,445,3575,55,670],"630":[1500,1050,1800,2480,621,5060,55,670]}},"trafocz":{"vyr":"Trafo CZ","kl":"D510.204B","kv":[22],"reg":["stred","zapad"],"sap":{"50":{"0,42":["1004677690","TDE050TCZ15C2"],"0,4":["1004678000","TDE050TCZ15C2"]},"100":{"0,42":["1004480680","TDE100TCZ15A2"],"0,4":["1004480690","TDE100TCZ15A2"]},"160":{"0,42":["1004481000","TDE160TCZ15A2"],"0,4":["1004481010","TDE160TCZ15A2"]},"250":{"0,42":["1004481020","TDE250TCZ15A2"],"0,4":["1004481030","TDE250TCZ15A2"]},"400":{"0,42":["1004481040","TDE400TCZ15A2"],"0,4":["1004481050","TDE400TCZ15A2"]},"630":{"0,42":["1004481060","TDE630TCZ15A2"],"0,4":["1004481070","TDE630TCZ15A2"]}},"d":{"50":[1000,720,1300,800,81,750,39,520],"100":[1100,850,1370,930,130,1250,41,520],"160":[1200,900,1430,1100,189,1750,44,520],"250":[1300,1000,1500,1450,270,2350,47,520],"400":[1400,1050,1600,1800,387,3250,50,670],"630":[1500,1050,1700,2450,540,4600,52,670]}},"lemi22":{"vyr":"LEMI TRAFO","kl":"D510.205A","kv":[22],"reg":["morava"],"sap":{"50":{"0,42":["1004677880","TM2 50-22/0,42 ECO2"],"0,4":["1004677530","TM2 50-22/0,40 ECO2"]},"100":{"0,42":["1004677590","TM2 100-22/0,42 ECO2"],"0,4":["1004677800","TM2 100-22/0,40 ECO2"]},"160":{"0,42":["1004677810","TM2 160-22/0,42 ECO2"],"0,4":["1004677890","TM2 160-22/0,40 ECO2"]},"250":{"0,42":["1004677900","TM2 250-22/0,42 ECO2"],"0,4":["1004677910","TM2 250-22/0,40 ECO2"]},"400":{"0,42":["1004677930","TM2 400-22/0,42 ECO2"],"0,4":["1004677950","TM2 400-22/0,40 ECO2"]},"630":{"0,42":["1004677960","TM2 630-22/0,42 ECO2"],"0,4":["1004677670","TM2 630-22/0,40 ECO2"]}},"d":{"50":[1000,720,1300,800,81,750,39,520],"100":[1100,850,1370,930,130,1250,41,520],"160":[1200,900,1430,1100,189,1750,44,520],"250":[1300,1000,1500,1450,270,2350,47,520],"400":[1400,1050,1600,1800,387,3250,50,670],"630":[1500,1050,1700,2450,540,4600,52,670]}},"ukr":{"vyr":"UKRELEKTROAPARAT","kl":"D510.206A","kv":[22],"reg":["sever","vychod"],"sap":{"50":{"0,42":["1004677520","TOH-50/25 U1 Dy1 ECO2"],"0,4":["1004677540","TOH-50/25 U1 Dy1 ECO2"]},"100":{"0,42":["1004677550","TOH-100/25 U1 Dy1 ECO2"],"0,4":["1004677560","TOH-100/25 U1 Dy1 ECO2"]},"160":{"0,42":["1004677570","TOH-160/25 U1 Dy1 ECO2"],"0,4":["1004677580","TOH-160/25 U1 Dy1 ECO2"]},"250":{"0,42":["1004677820","TOH-250/25 U1 Dy1 ECO2"],"0,4":["1004677830","TOH-250/25 U1 Dy1 ECO2"]},"400":{"0,42":["1004677840","TOH-400/25 U1 Dy1 ECO2"],"0,4":["1004677850","TOH-400/25 U1 Dy1 ECO2"]},"630":{"0,42":["1004677860","TOH-630/25 U1 Dy1 ECO2"],"0,4":["1004677870","TOH-630/25 U1 Dy1 ECO2"]}},"d":{"50":[1000,720,1300,800,81,750,39,520],"100":[1100,850,1370,930,130,1250,41,520],"160":[1200,900,1430,1100,189,1750,44,520],"250":[1300,1000,1500,1450,270,2350,47,520],"400":[1400,1050,1600,1800,387,3250,50,670],"630":[1500,1050,1700,2450,540,4600,52,670]}},"elpro35":{"vyr":"Elpro-Energo Transformers","kl":"D510.302A","kv":[35],"reg":["sever","vychod"],"sap":{"50":{"0,42":["1004635740","OTC50B30"],"0,4":["1004635760","OTC50B30"]},"100":{"0,42":["1004635780","OTC100B30"],"0,4":["1004635790","OTC100B30"]},"160":{"0,42":["1004635800","OTC160B30"],"0,4":["1004635810","OTC160B30"]},"250":{"0,42":["1004635820","OTC250B30"],"0,4":["1004635830","OTC250B30"]},"400":{"0,42":["1004635840","OTC400B30"],"0,4":["1004635850","OTC400B30"]},"630":{"0,42":["1004635860","OTC630B30"],"0,4":["1004635870","OTC630B30"]}},"d":{"50":[1172,717,1240,870,93,825,47,520],"100":[1144,746,1327,980,149,1375,47,520],"160":[1230,781,1410,1173,217,1925,49,520],"250":[1304,797,1472,1450,310,2585,52,520],"400":[1369,841,1592,1760,445,3575,55,670],"630":[1576,950,1831,2210,621,5060,55,670]}},"koncar35":{"vyr":"Končar D&ST","kl":"D510.303A","kv":[35],"reg":["sever","vychod"],"sap":{"50":{"0,42":["1004635620","5TBNp50-36/AAA"],"0,4":["1004635630","5TBNp50-36/AAA"]},"100":{"0,42":["1004635640","5TBNp100-36/AAA"],"0,4":["1004635650","5TBNp100-36/AAA"]},"160":{"0,42":["1004635660","5TBNO160-36/AAA"],"0,4":["1004635670","5TBNO160-36/AAA"]},"250":{"0,42":["1004635680","5TBNO250-36/AAA"],"0,4":["1004635690","5TBNO250-36/AAA"]},"400":{"0,42":["1004635700","5TBNO400-36/AAA"],"0,4":["1004635710","5TBNO400-36/AAA"]},"630":{"0,42":["1004635720","5TBNO630-36/AAA"],"0,4":["1004635730","5TBNO630-36/AAA"]}},"d":{"50":[1050,750,1350,680,93,825,47,520],"100":[1150,820,1500,850,149,1375,47,520],"160":[1240,850,1450,1100,217,1925,49,520],"250":[1340,880,1460,1320,310,2585,52,520],"400":[1430,930,1550,1770,445,3575,55,670],"630":[1500,985,1650,2200,621,5060,55,670]}}};
+const KVA = [50, 100, 160, 250, 400, 630];
+const DTRK = Object.keys(DTR).sort((a, b) => (a === 'lemi1022') - (b === 'lemi1022'));   // výrobce určený pro region má přednost před univerzálním 10/22 kV
+const dtrOk = k => s => { const T = DTR[k]; if(!T.kv.includes(s.kv)) return 'KL ' + T.kl + ': transformátor je pro ' + T.kv.join(' / ') + ' kV'; if(!T.reg.includes(s.reg)) return 'KL ' + T.kl + ': výrobce je určen pro regiony ' + T.reg.map(r => REG[r]).join(', '); return true; };
+const dtrOf = s => (DTR[s.trVyr] && dtrOk(s.trVyr)(s) === true ? DTR[s.trVyr] : DTR[DTRK.find(k => dtrOk(k)(s) === true)]) || DTR[s.trVyr] || DTR.trafocz;
+const dtrD = s => dtrOf(s).d[s.kva];
+const dtrSap = s => { const T = dtrOf(s), S = (T.sap[s.kva] || {})[s.trU2 || '0,4']; return S ? S : ['', '']; };
+function trLab(s){ const T = dtrOf(s), S = dtrSap(s), D = dtrD(s);
+  return ['Transformátor ' + s.kv + '/' + (s.trU2 || '0,4') + ' kV, ' + s.kva + ' kVA, hermetizovaný, ' + T.vyr.split(' (')[0] + ' ' + S[1] + (S[0] ? ', SAP ' + S[0] : '') + (D ? ', max. ' + D[0] + ' × ' + D[1] + ' × ' + D[2] + ' mm, ' + D[3] + ' kg' : ''), 'KL ' + T.kl]; }
+function DTR_SLOTS(){ return [
+  {id:'trVyr', n:'Výrobce transformátoru', key:'trVyr', fixed:1, show:s => s.c.trafo, opts:() => DTRK.map(k => ({v:k, t:DTR[k].vyr, sub:'KL ' + DTR[k].kl + ' · ' + DTR[k].kv.join(' / ') + ' kV · ' + DTR[k].reg.map(r => REG[r]).join(', '), ok:dtrOk(k)}))},
+  {id:'trU2', n:'Sekundární napětí trafa', key:'trU2', fixed:1, show:s => s.c.trafo, opts:[{v:'0,4', t:'0,40 kV', sub:'400/230 V'}, {v:'0,42', t:'0,42 kV', sub:'420/242 V – obě provedení jsou v KL D510'}]}]; }
 // pravidla kompatibility: každá volba může mít ok(s) -> true, nebo text s důvodem a katalogovým listem
-const trafoOk = k => s => !(POJ[s.kv] || {})[k] ? 'B505.' + (s.kv === 35 ? '003F' : '002F') + ': pro ' + s.kv + ' kV a ' + k + ' kVA není přiřazená pojistka VN' : true;
-const TRAFO_OPTS = t => KVA.filter(k => t === 'k' ? k >= 100 && k <= 630 : t === 'p' ? k <= 630 : k <= 400).flatMap(k => [{v:k + 'h', t:k + ' kVA hermetický', sub:'olejový, bez konzervátoru', ok:trafoOk(k)}, {v:k + 'k', t:k + ' kVA s konzervátorem', sub:'olejový, dilatační nádoba', ok:trafoOk(k)}]);
+const trafoOk = k => s => !dtrOf(s).d[k] ? 'KL ' + dtrOf(s).kl + ': výkon ' + k + ' kVA není v řadě' : !(POJ[s.kv] || {})[k] ? 'B505.' + (s.kv === 35 ? '003F' : '002F') + ': pro ' + s.kv + ' kV a ' + k + ' kVA není přiřazená pojistka VN' : true;
+const TRAFO_OPTS = t => KVA.filter(k => t === 'k' ? k >= 100 && k <= 630 : t === 'p' ? k <= 630 : k <= 400).flatMap(k => [{v:k + 'h', t:k + ' kVA hermetický', sub:(D => D ? 'max. ' + D[0] + ' × ' + D[1] + ' × ' + D[2] + ' mm · ' + D[3] + ' kg · P0 ' + D[4] + ' W, Pk ' + D[5] + ' W · ' + dtrOf(spec).vyr.split(' (')[0] : 'olejový, hermetizovaný')(dtrOf(spec).d[k]), ok:trafoOk(k)}, {v:k + 'k', t:k + ' kVA s konzervátorem', sub:'olejový, dilatační nádoba', ok:() => 'KL D510: distribuční transformátory jsou jen hermetizované, bez konzervátoru'}]);
 const okOf = o => o && o.ok ? o.ok(spec) : true, valid = o => okOf(o) === true;
 const POJSP = {
   '25': {t:'PS-S 25/100+OP + VVT-D3 10/24 kV', kl:'B520.001E, B505.002F', pat:'442 mm', reg:'všechny regiony', ok:s => s.kv === 35 ? 'B520.001E: spodek 25 kV je pro sítě 10 a 22 kV' : true},
@@ -196,6 +208,7 @@ const SLOTS = {
     {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'kabelový svod s koncovkami', ok:kabOk}))},
     {g:'Trafostanice', id:'pojistky', n:'Pojistkové spodky a pojistky VN', key:'pojSp', opts:() => Object.keys(POJSP).map(k => ({v:k, t:POJSP[k].t, sub:pojSub(k) + ' · ' + POJSP[k].reg, ok:POJSP[k].ok}))},
     {id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('b')},
+    ...DTR_SLOTS(),
     {id:'svodice', n:'Omezovače přepětí', key:'omTyp', opts:() => Object.keys(OMEZ).map(k => ({v:k, t:OMEZ[k].typ + ' (' + OMEZ[k].kv + ' kV, ' + OMEZ[k].pri + ')', sub:'KL ' + OMEZ[k].kl + ' · TE Connectivity · Uc ' + OMEZ[k].uc + ' kV · SAP ' + OMEZ[k].sap + ' · ' + OMEZ[k].reg, ok:s => omOk(k, s)}))},
     {id:'rozvNN', n:'Rozváděč NN', key:'rstTyp', opts:() => Object.keys(RST).map(rstOpt)},
     {id:'rstMont', n:'Umístění rozváděče', key:'rstMont', fixed:1, show:s => s.c.rozvNN && RST[s.rstTyp], opts:['sloup', 'podstavec'].map(v => ({v, t:v === 'sloup' ? 'Na dříku sloupu' : 'Na podstavci', sub:v === 'sloup' ? 'konzoly na dříku' : 'samostatně stojící, 800 mm nad terénem', ok:s => { const R = RST[s.rstTyp]; if(!R || R.mont.includes(v)) return true; const w = MONT_WHY[v]; return w.slice(2); }}))},
@@ -215,6 +228,7 @@ const SLOTS = {
     {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'zemní kabel, zákryt do 2,5 m (PTS 1K)', ok:kabOk}))},
     {g:'Trafostanice', id:'pojistky', n:'Pojistkové spodky a pojistky VN', key:'pojSp', opts:() => Object.keys(POJSP).map(k => ({v:k, t:POJSP[k].t, sub:pojSub(k) + ' · ' + POJSP[k].reg, ok:POJSP[k].ok}))},
     {id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('p')},
+    ...DTR_SLOTS(),
     {id:'svodice', n:'Omezovače přepětí', key:'omTyp', opts:() => Object.keys(OMEZ).map(k => ({v:k, t:OMEZ[k].typ + ' (' + OMEZ[k].kv + ' kV, ' + OMEZ[k].pri + ')', sub:'KL ' + OMEZ[k].kl + ' · SAP ' + OMEZ[k].sap + ' · ' + OMEZ[k].reg, ok:s => omOk(k, s)}))},
     {g:'Nízké napětí', id:'rozvNN', n:'Rozváděč NN', key:'rstTyp', opts:() => (spec.ptsTyp === 'siroka' ? ['p06','p10','b06','b10'] : ['u06','b06','b10']).map(rstOpt)},
     {id:'rstMont', n:'Umístění rozváděče', key:'rstMont', fixed:1, show:s => s.c.rozvNN && RST[s.rstTyp], opts:['sloup', 'okno', 'podstavec'].map(v => ({v, t:{sloup:'Na stožáru (konzola)', okno:'Uvnitř dříku', podstavec:'Na podstavci'}[v], sub:{sloup:'SVS-U zády / SVS-B na vyložené konzole se vzpěrou', okno:'SVS-P v okně široké PTS', podstavec:'samostatně stojící'}[v], ok:s => { const R = RST[s.rstTyp]; if(!R) return true; if(v === 'okno') return s.ptsTyp === 'siroka' && R.mont.includes('okno') ? true : 'Do dříku se dává jen SVS-P u široké PTS'; return R.mont.includes(v) ? true : 'SVS-P se montuje do okna dříku nebo na podstavec'; }}))},
@@ -232,6 +246,7 @@ const SLOTS = {
     {g:'Vysoké napětí', id:'vnRozv', n:'Rozváděč VN', key:'vnTyp', fields:1, opts:() => Object.keys(VNR).map(k => ({v:k, t:VNR[k].n.split(',')[0], sub:'KL ' + VNR[k].kl + ' · ' + VNR[k].n.split(', ')[1], ok:s => { const K = KIO[s.kioTyp] || KIO.uf3048, M = K.vn[k]; if(!M) return 'KL ' + K.kl + ': do kiosku ' + K.t + ' jen ' + Object.keys(K.vn).map(x => VNR[x].n.split(' (')[0]).join(', ') + (K.kv === 35 ? ' (SafeRing 36 je v KL taky, ale jeho KL B503 chybí)' : ' – rozváděče bez SF6'); if(s.vnPole > M) return 'KL ' + K.kl + ': ' + VNR[k].n.split(',')[0] + ' v kiosku nejvýše ' + M + ' pole'; return (VNR[k].un > 30) === (s.kv === 35) ? true : VNR[k].kl + ': rozváděč ' + VNR[k].n.split(', ')[1] + ' – pro síť ' + (s.kv === 35 ? '35 kV je nutný 38,5 kV' : s.kv + ' kV je určen 25 kV'); }}))},
     {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'do kabelových polí, průchodky HSI 150 jsou součástí stanice', ok:kabOk}))},
     {g:'Trafostanice', id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('k')},
+    ...DTR_SLOTS(),
     {g:'Nízké napětí', id:'vyvody', n:'Počet vývodů NN', key:'vyvody', fixed:1, show:s => s.c.skelet, opts:[{v:8, t:'8 vývodů (standard)', sub:'8× lištový odpínač ZLBM2 400 A'}, {v:10, t:'10 vývodů', sub:'rozšíření o 2 vývody + 2 průchodky (samostatná položka ZMP)'}]},
     ...NN_ATYP(),
     {id:'pojNN', n:'Pojistky vývodů NN gG', key:'gG', show:s => s.c.rozvNN && s.c.vyvOdp && RST[s.rstTyp], opts:() => { const O = ODP[spec.vyvOdp] || ODP['400']; return O.gg.map(a => ({v:String(a), t:'gG ' + O.nh + ' ' + a + ' A', sub:'KL ' + O.gkl + ' · SAP ' + O.sap[a] + ' · ETI NV/' + O.nh, ok:s => ggOk(a, s)})); }},
@@ -247,6 +262,7 @@ const SLOTS = {
     {id:'ptp', n:'PTP pro zemní směrovou ochranu', show:s => s.c.kabPole, opts:ano('Součtový PTP Siemens 4MC9672 v každém kabelovém poli', 'KL B521.97/A · průvlekový, 1 kabel na fázi · SAP 1004361410', s => s.c.kabelVN ? true : 'B521: PTP se navléká na kabelový vývod VN – zvol kabelový přívod VN')},
     {id:'pruchodky', n:'Kabelové průchodky', opts:ano('Průchodky Hauff HSI 90', 'KL B545.001E · víko HSI 90-D1/82 pro kabely Ø 25–80 mm, těsní do 2 bar')},
     {g:'Trafostanice', id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('k')},
+    ...DTR_SLOTS(),
     {g:'Nízké napětí', id:'rozvNN', n:'Rozváděč NN', key:'rstTyp', opts:() => ['b06','b10','p06','p10'].map(rstOpt)},
     ...NN_ATYP(),
     {id:'pojNN', n:'Pojistky vývodů NN gG', key:'gG', show:s => s.c.rozvNN && s.c.vyvOdp && RST[s.rstTyp], opts:() => { const O = ODP[spec.vyvOdp] || ODP['400']; return O.gg.map(a => ({v:String(a), t:'gG ' + O.nh + ' ' + a + ' A', sub:'KL ' + O.gkl + ' · SAP ' + O.sap[a] + ' · ETI NV/' + O.nh, ok:s => ggOk(a, s)})); }},
@@ -258,7 +274,7 @@ const SLOTS = {
   ]
 };
 const DEF = {typ:'', nazev:'', cislo:'', kv:22, kva:250, herm:1, trafoKey:'250h', sloupKey:'12/10', sloupL:12, sloupF:10, zemina:'Jíly, hlíny - tuhé', konz:'rovinna', vodic:'AlFe 70/11', kabelVNtyp:'22-AXEKVCEY 3×1×120', pojSp:'25', stozarKey:'12/40', uoTyp:'r25', zebrik:'2.3',
-  reg:'stred', atyp:{}, hlJ:'', vyvOdp:'400', gG:'160', omTyp:'nmp24', ptsTyp:'uzka', ptsVar:'1A', kioTyp:'uf3048', kioStr:'L', kabPr:'ek16', trPr:'sea16', pohTyp:'dt', rstTyp:'', rstMont:'sloup', vyvody:4, kabelNNtyp:'NAYY-J 4×240', uzemTyp:'2', vnTyp:'airset', vnPole:3, c:{}};
+  reg:'stred', atyp:{}, hlJ:'', vyvOdp:'400', gG:'160', omTyp:'nmp24', ptsTyp:'uzka', ptsVar:'1A', kioTyp:'uf3048', kioStr:'L', trVyr:'trafocz', trU2:'0,4', kabPr:'ek16', trPr:'sea16', pohTyp:'dt', rstTyp:'', rstMont:'sloup', vyvody:4, kabelNNtyp:'NAYY-J 4×240', uzemTyp:'2', vnTyp:'airset', vnPole:3, c:{}};
 let drawing = null, openSlot = null, notes = [];
 let spec = load() || JSON.parse(JSON.stringify(DEF));
 function load(){ try{ const s = JSON.parse(localStorage.getItem('ts-sestava')); return s && s.c ? Object.assign(JSON.parse(JSON.stringify(DEF)), s) : null; }catch(e){ return null; } }
@@ -321,7 +337,11 @@ const INFO = {
   vedeni: () => ['Vodiče venkovního přívodu VN.', ['Lano AlFe AL1/ST1A podle A206.001N – průřez podle navazujícího vedení.']],
   kabelVN: s => ['Kabelový přívod VN 22-AXEKVCEY.', ['Kabel je jen do 22 kV – pro 35 kV list chybí.', s.typ === 'k' ? 'Průchodky HSI 150 do kiosku jsou součástí stanice.' : s.typ === 'b' || s.typ === 'p' ? 'Při kabelovém přívodu se mění omezovače na provedení NHL (2 kabelová oka).' : 'Zaústění do kabelových polí.']],
   pojistky: s => ['Pojistkové spodky VN s pojistkami VVT-D3 chrání transformátor.', ['Pojistka se volí podle výkonu trafa (B505): ' + (s.c.trafo ? s.kva + ' kVA → ' + pojistka(s) + ' A.' : 'nejprve zvol trafo.'), 'Spodek B520.001E / 003E obsahuje i omezovače přepětí – ty se pak zvlášť nevolí.', 'Morava a 35 kV mají vlastní provedení – nevhodné se skryjí.']],
-  trafo: s => ['Olejový distribuční transformátor 22 (10, 35)/0,4 kV.', ['Rozměry a olej podle PBR BTS a PTS-U (2010), požárně nebezpečný prostor 5,6 m.', s.typ === 'k' ? 'Kiosk B501: max. 1600 × 950 × 1900 mm a 2600 kg, kolečka se objednávají zvlášť.' : 'Výkon musí sedět s rozváděčem NN a pojistkami VN.', 'KL samotných transformátorů (složka d) zatím chybí.']],
+  trafo: s => { const T = dtrOf(s), D = dtrD(s), S = dtrSap(s), K = KIO[s.kioTyp], out = ['Hermetizovaný olejový transformátor s Al vinutím, Ekodesign 2, nátěr RAL 7033 (KL ' + T.kl + ', ' + T.vyr + ').', 'Výrobce určuje KL podle regionu: 22 kV Trafo CZ (Střed, Západ), LEMI (Morava), UKRELEKTROAPARAT (Sever, Východ); 10/22 kV LEMI (všude); 35 kV Elpro-Energo nebo Končar (Sever, Východ).'];
+    if(D) out.push('Max. rozměr ' + D[0] + ' × ' + D[1] + ' × ' + D[2] + ' mm, ' + D[3] + ' kg, ztráty P0 ' + D[4] + ' W / Pk ' + D[5] + ' W, hluk LWA ' + D[6] + ' dB, kolečka ' + D[7] + ' mm.');
+    if(S[0]) out.push('Typ ' + S[1] + ', SAP ' + S[0] + '.');
+    if(D && s.typ === 'k' && K){ const lim = K.kv === 35 ? [1650, 1100, 1950] : [1600, 950, 1900]; out.push((D[0] <= lim[0] && D[1] <= lim[1] && D[2] <= lim[2] ? '✔ Vejde se do kiosku (max. ' : '⚠ Maximální rozměr z KL D510 je větší než limit kiosku (max. ') + lim.join(' × ') + ' mm) – ověř rozměr konkrétního stroje.'); }
+    out.push('Požárně nebezpečný prostor 5,6 m od pláště (PBR BTS / PTS-U 2010). Kolečka se objednávají zvlášť.'); return ['Distribuční transformátor vn/nn.', out]; },
   svodice: () => ['Omezovače přepětí VN TE Connectivity OCP1 (šedý silikon).', ['NMP – na vodič (venkovní přívod), NHL – 2 kabelová oka (kabelový přívod).', '35 kV jen Sever a Východ. Pro 10 kV list chybí.', 'Když je zvolen pojistkový spodek, omezovače jsou v něm.']],
   rozvNN: () => ['Rozváděč NN pro DTS podle B504 – PRO8, na Moravě provedení KI.', ['Typ se volí podle výkonu trafa a počtu vývodů.', 'Na rozváděči musí být vždy štítek s číslem TS.', 'Hlavní jistič, odpínače a pojistky jsou součástí – doplní se samy, měnit jdou jen jako atyp.']],
   rstMont: () => ['Kde je rozváděč NN upevněn.', ['SVS-U a SVS-B na stožár / podstavec, SVS-P do okna dříku široké PTS nebo na podstavec.']],
@@ -580,7 +600,7 @@ function lvl(y, t){ if(DRAW) LV.push({y, t}); }
 
 // rozměry olejových trafa L / š / v podle PBR BTS a PTS-U (2010): 22 kV a 35 kV
 const TRD = {22:{100:[.93,.725,.955], 160:[1.10,.765,1.05], 250:[1.21,.77,1.14], 400:[1.64,.88,1.21], 630:[1.78,1.0,1.365]}, 35:{100:[1.05,.79,1.125], 160:[1.29,.8,1.185], 250:[1.42,.8,1.315], 400:[2.015,.955,1.49], 630:[1.995,1.06,1.54]}};
-function trafoDims(kva){ const D = (TRD[spec.kv === 35 ? 35 : 22] || {})[kva]; if(D) return [D[0] * .82, D[2], D[1]]; return kva <= 100 ? [0.95, 0.9, 0.62] : kva <= 250 ? [1.15, 1.05, 0.75] : kva <= 400 ? [1.3, 1.2, 0.85] : kva <= 630 ? [1.5, 1.4, 0.95] : [1.75, 1.6, 1.05]; }
+function trafoDims(kva){ const K = dtrOf(spec).d[kva]; if(K) return [K[0] / 1000, K[2] / 1000 - .3, K[1] / 1000]; const D = (TRD[spec.kv === 35 ? 35 : 22] || {})[kva]; if(D) return [D[0] * .82, D[2], D[1]]; return kva <= 100 ? [0.95, 0.9, 0.62] : kva <= 250 ? [1.15, 1.05, 0.75] : kva <= 400 ? [1.3, 1.2, 0.85] : kva <= 630 ? [1.5, 1.4, 0.95] : [1.75, 1.6, 1.05]; }
 function transformer(tc, yb, kva, herm){
   const [w, h, d] = trafoDims(kva), x = tc[0], z = tc[2];
   pbox([x, yb + h / 2, z], [w * .82, h, d * .7], 'trafo');
@@ -720,7 +740,7 @@ function buildPole(s){
     if(!lat) for(const g of [-.19, .19]) pseg([g, yPlat - 1.13, rT + .04], [g, yPlat - .05, rT + .04], .06, 'steel');
     lab(s.typ === 'p' ? 'Konzola pod transformátor do 630 kVA (součást PTS), ' + String(yPlat).replace('.', ',') + ' m nad terénem' : 'Konzola pod transformátor', [-.5, yPlat - .6, rP + .6], s.typ === 'p' ? (PTSD[s.ptsTyp] || PTSD.uzka).kl : 'B500.001F');
     const T = transformer([0, 0, tcz], yPlat, s.kva, s.herm);
-    lab('Transformátor ' + s.kv + '/0,4 kV, ' + s.kva + ' kVA' + (s.herm ? ', hermetický' : ', s konzervátorem'), T.side);
+    { const L = trLab(s); lab(L[0], T.side, L[1]); }
     const src = s.c.pojistky ? fBot.map(p => vadd(p, [0, -.02, 0])) : feed;
     src.forEach((p, i) => pwire([p, [p[0] * .8, p[1] - .35, p[2] + .12], vadd(T.vn[i], [0, .18, 0]), T.vn[i]], .018, 'cond'));
     if(s.c.svodice){ T.vn.forEach(p => { const b = [p[0], yPlat + th + .05, tcz + td * .5 + .08]; pbox(vadd(b, [0, -.02, -.03]), [.12, .03, .1], 'steel'); const O = OMEZ[s.omTyp] || OMEZ.nmp24, t = pins(b, [0, 1, 0], O.h + .06, .045, 'arr', O.h > .3 ? 9 : 6); pwire([t, [t[0], t[1] + .06, (t[2] + p[2]) / 2], p], .012, 'cond'); });
@@ -818,7 +838,7 @@ function buildKiosk(s){
   pbox([(rx[0] + rx[1]) / 2, Hi - .1, 0], [rw * .8, .05, .1], 'steel');
   gate(s.c.trafo);
   const tcz = 0, T = transformer([xt, 0, tcz], .1, s.kva, s.herm);
-  lab('Transformátor ' + s.kv + '/0,4 kV, ' + s.kva + ' kVA' + (s.herm ? ', hermetický' : ', s konzervátorem') + (K.kv === 35 ? ' (max. 1650 × 1100 × 1950 mm, kolečka)' : ' (max. 1600 × 950 × 1900 mm, 2600 kg, kolečka)'), T.side, K.kl);
+  { const L = trLab(s); lab(L[0] + ', kolečka ' + ((dtrD(s) || [])[7] || '') + ' mm', T.side, L[1] + ', ' + K.kl); }
   for(const k of [0, 1]) pseg([xt - .8, 1.0 + k * .5, -z0 - t - .25], [xt + .8, 1.0 + k * .5, -z0 - t - .25], .03, 'force');
   lab('Dvě tyčové zábrany s tabulkami v trafooddílu', [xt + .8, 1.5, -z0 - t - .25], 'PNE 35 7041');
   gate(s.c.trafo && s.c.vnRozv); const xTf = x1 + vt.wf * (nv - .5);
@@ -883,7 +903,7 @@ function buildBrick(s){
   gate(s.c.trafo);
   const tcz = zb + .3 + td / 2, T = transformer([xt, 0, tcz], .1, s.kva, s.herm);
   pbox([xt, .05, tcz - td * .25], [tw * .9, .1, .12], 'steel'); pbox([xt, .05, tcz + td * .25], [tw * .9, .1, .12], 'steel');
-  lab('Transformátor ' + s.kv + '/0,4 kV, ' + s.kva + ' kVA' + (s.herm ? ', hermetický' : ', s konzervátorem'), T.side);
+  { const L = trLab(s); lab(L[0], T.side, L[1]); }
   gate(s.c.trafo && s.c.trPole && !!tpos); if(tpos) T.vn.forEach((p, i) => pwire([[tpos[0] + (i - 1) * KW * .25, tpos[1] - .5, tpos[2]], [tpos[0] + (i - 1) * .1, -.35, tpos[2]], [p[0], -.35, p[2] - .4], [p[0], p[1] - .2, p[2] - .45], p], .04, 'cable'));
   gate(true);
   if(s.c.rozvNN){ const nz = zb + .05 + R.d / 2; pbox([xn, .15 + R.h / 2 + .25, nz], [R.w, R.h + .5, R.d], 'box');
@@ -914,7 +934,7 @@ function buildModel(){
 
 // ------------------------------------------------------------------ promítání a kreslení výkresu (SVG)
 const FILL = {concrete:'#dcdcd6', force:'#e23b3b', dark:'#2a2b2e', found:'#d4cfc4', steel:'#bcc1c7', porc:'#f6f3ea', insul:'#cf8f7f', cond:'#3d3f44', fuse:'#f3f3ef', sil:'#c4c9ce', arr:'#a9b2b9', epox:'#8c5a46', fuseR:'#b5452f',
-  trafo:'#a9bcaa', box:'#e7e9eb', cable:'#2a2b2e', vncable:'#b83a2f', pipe:'#6b6e73', fezn:'#7d858d', wall:'#ece7da', roof:'#d4cebf', door:'#a7b7ad', louv:'#6c7a72', apron:'#cfcfca', vn:'#dfe4e8', vnp:'#8ea3bd',
+  trafo:'#7d8471', box:'#e7e9eb', cable:'#2a2b2e', vncable:'#b83a2f', pipe:'#6b6e73', fezn:'#7d858d', wall:'#ece7da', roof:'#d4cebf', door:'#a7b7ad', louv:'#6c7a72', apron:'#cfcfca', vn:'#dfe4e8', vnp:'#8ea3bd',
   // kiosk B501: stěny RAL 1002 pískově žlutá, střecha a sokl RAL 8003 hnědá, dveře eloxovaný hliník
   kwall:'#d2aa6d', kroof:'#7e4b26', ksokl:'#7e4b26', kdoor:'#c9ccce',
   // barvy rozváděčů VN podle fotografií v KL B503: [skříň, ovládací panel]
