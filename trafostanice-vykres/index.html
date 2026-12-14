@@ -183,6 +183,13 @@ const dtrD = s => dtrOf(s).d[s.kva];
 const dtrSap = s => { const T = dtrOf(s), S = (T.sap[s.kva] || {})[s.trU2 || '0,4']; return S ? S : ['', '']; };
 function trLab(s){ const T = dtrOf(s), S = dtrSap(s), D = dtrD(s);
   return ['Transformátor ' + s.kv + '/' + (s.trU2 || '0,4') + ' kV, ' + s.kva + ' kVA, hermetizovaný, ' + T.vyr.split(' (')[0] + ' ' + S[1] + (S[0] ? ', SAP ' + S[0] : '') + (D ? ', max. ' + D[0] + ' × ' + D[1] + ' × ' + D[2] + ' mm, ' + D[3] + ' kg' : ''), 'KL ' + T.kl]; }
+// stanovisko TPaS k osazování koleček (2026): příhradové a sloupové TS a nepochozí kiosky bez koleček; věžová, zděná a pochozí TS vždy sada koleček výrobce trafa
+const KOLK = 'Stanovisko TPaS ČEZd ke kolečkům 2026';
+const KOL = {trafocz:['1003517890', 'kolečka k trafu ELIN (Trafo CZ) Ø 125 mm, sada 4 ks'], lemi22:['1003654740', 'kolečka TN125/2B16 (LEMI) Ø 125 mm, sada 4 ks'], lemi1022:['1003654740', 'kolečka TN125/2B16 (LEMI) Ø 125 mm, sada 4 ks'],
+  elpro35:['1003517900', 'kolečka k trafu SGB / Elpro-Energo Ø 125 mm, sada 4 ks'], koncar35:['1003656760', 'kolečka TBN (Končar) Ø 125 mm, sada 4 ks']};
+const kolOf = s => { if(s.typ === 'b' || s.typ === 'p') return null; const k = Object.keys(DTR).find(k => DTR[k] === dtrOf(s));
+  return KOL[k] || ['', 'sada koleček výrobce ' + DTR[k].vyr + ' – ve stanovisku chybí, ověř u TPaS']; };
+function kolLab(s){ const K = kolOf(s); return K ? 'Kolečka k transformátoru: ' + K[1] + (K[0] ? ', SAP ' + K[0] : '') : ''; }
 function DTR_SLOTS(){ return [
   {id:'trVyr', n:'Výrobce transformátoru', key:'trVyr', fixed:1, show:s => s.c.trafo, opts:() => DTRK.map(k => ({v:k, t:DTR[k].vyr, sub:'KL ' + DTR[k].kl + ' · ' + DTR[k].kv.join(' / ') + ' kV · ' + DTR[k].reg.map(r => REG[r]).join(', '), ok:dtrOk(k)}))},
   {id:'trU2', n:'Sekundární napětí trafa', key:'trU2', fixed:1, show:s => s.c.trafo, opts:[{v:'0,4', t:'0,40 kV', sub:'400/230 V'}, {v:'0,42', t:'0,42 kV', sub:'420/242 V – obě provedení jsou v KL D510'}]}]; }
@@ -341,7 +348,8 @@ const INFO = {
     if(D) out.push('Max. rozměr ' + D[0] + ' × ' + D[1] + ' × ' + D[2] + ' mm, ' + D[3] + ' kg, ztráty P0 ' + D[4] + ' W / Pk ' + D[5] + ' W, hluk LWA ' + D[6] + ' dB, kolečka ' + D[7] + ' mm.');
     if(S[0]) out.push('Typ ' + S[1] + ', SAP ' + S[0] + '.');
     if(D && s.typ === 'k' && K){ const lim = K.kv === 35 ? [1650, 1100, 1950] : [1600, 950, 1900]; out.push((D[0] <= lim[0] && D[1] <= lim[1] && D[2] <= lim[2] ? '✔ Vejde se do kiosku (max. ' : '⚠ Maximální rozměr z KL D510 je větší než limit kiosku (max. ') + lim.join(' × ') + ' mm) – ověř rozměr konkrétního stroje.'); }
-    out.push('Požárně nebezpečný prostor 5,6 m od pláště (PBR BTS / PTS-U 2010). Kolečka se objednávají zvlášť.'); return ['Distribuční transformátor vn/nn.', out]; },
+    out.push(s.typ === 'b' || s.typ === 'p' ? 'Kolečka: na sloupové a příhradové TS se trafo osazuje bez koleček (stanovisko TPaS 2026).' : (kolOf(s)[0] ? '✔' : '⚠') + ' Kolečka: do zděné, věžové a pochozí TS vždy sada koleček výrobce trafa – ' + kolOf(s)[1] + (kolOf(s)[0] ? ', SAP ' + kolOf(s)[0] : '') + ' (stanovisko TPaS 2026).');
+    out.push('Požárně nebezpečný prostor 5,6 m od pláště (PBR BTS / PTS-U 2010).'); return ['Distribuční transformátor vn/nn.', out]; },
   svodice: () => ['Omezovače přepětí VN TE Connectivity OCP1 (šedý silikon).', ['NMP – na vodič (venkovní přívod), NHL – 2 kabelová oka (kabelový přívod).', '35 kV jen Sever a Východ. Pro 10 kV list chybí.', 'Když je zvolen pojistkový spodek, omezovače jsou v něm.']],
   rozvNN: () => ['Rozváděč NN pro DTS podle B504 – PRO8, na Moravě provedení KI.', ['Typ se volí podle výkonu trafa a počtu vývodů.', 'Na rozváděči musí být vždy štítek s číslem TS.', 'Hlavní jistič, odpínače a pojistky jsou součástí – doplní se samy, měnit jdou jen jako atyp.']],
   rstMont: () => ['Kde je rozváděč NN upevněn.', ['SVS-U a SVS-B na stožár / podstavec, SVS-P do okna dříku široké PTS nebo na podstavec.']],
@@ -838,7 +846,7 @@ function buildKiosk(s){
   pbox([(rx[0] + rx[1]) / 2, Hi - .1, 0], [rw * .8, .05, .1], 'steel');
   gate(s.c.trafo);
   const tcz = 0, T = transformer([xt, 0, tcz], .1, s.kva, s.herm);
-  { const L = trLab(s); lab(L[0] + ', kolečka ' + ((dtrD(s) || [])[7] || '') + ' mm', T.side, L[1] + ', ' + K.kl); }
+  { const L = trLab(s); lab(L[0] + ', rozchod koleček ' + ((dtrD(s) || [])[7] || '') + ' mm', T.side, L[1] + ', ' + K.kl); lab(kolLab(s), vadd(T.side, [0, -.6, 0]), KOLK); }
   for(const k of [0, 1]) pseg([xt - .8, 1.0 + k * .5, -z0 - t - .25], [xt + .8, 1.0 + k * .5, -z0 - t - .25], .03, 'force');
   lab('Dvě tyčové zábrany s tabulkami v trafooddílu', [xt + .8, 1.5, -z0 - t - .25], 'PNE 35 7041');
   gate(s.c.trafo && s.c.vnRozv); const xTf = x1 + vt.wf * (nv - .5);
@@ -903,7 +911,7 @@ function buildBrick(s){
   gate(s.c.trafo);
   const tcz = zb + .3 + td / 2, T = transformer([xt, 0, tcz], .1, s.kva, s.herm);
   pbox([xt, .05, tcz - td * .25], [tw * .9, .1, .12], 'steel'); pbox([xt, .05, tcz + td * .25], [tw * .9, .1, .12], 'steel');
-  { const L = trLab(s); lab(L[0], T.side, L[1]); }
+  { const L = trLab(s); lab(L[0], T.side, L[1]); lab(kolLab(s), vadd(T.side, [0, -.6, 0]), KOLK); }
   gate(s.c.trafo && s.c.trPole && !!tpos); if(tpos) T.vn.forEach((p, i) => pwire([[tpos[0] + (i - 1) * KW * .25, tpos[1] - .5, tpos[2]], [tpos[0] + (i - 1) * .1, -.35, tpos[2]], [p[0], -.35, p[2] - .4], [p[0], p[1] - .2, p[2] - .45], p], .04, 'cable'));
   gate(true);
   if(s.c.rozvNN){ const nz = zb + .05 + R.d / 2; pbox([xn, .15 + R.h / 2 + .25, nz], [R.w, R.h + .5, R.d], 'box');
