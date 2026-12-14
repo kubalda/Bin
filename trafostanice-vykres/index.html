@@ -225,6 +225,7 @@ const tKon = s => { const p = kvnPr(s);
   if(s.reg === 'morava') return p > 70 ? ['RSTI-5854 (TE)', '1003149070', 'CMB74'] : ['RSTI-5851 (TE)', '1003149060', 'CMB73'];
   return p > 70 ? ['CTS 630A 24/95-240 (Cellpack)', '1003261990', 'CMB84'] : ['CTS 630A 24/25-70 (Cellpack)', '1003635700', 'CMB83']; };
 const spojVN = s => { const p = kvnPr(s); return s.kv === 35 ? (p > 150 ? ['MXSU-6131 42/150-300', '1004466180'] : ['MXSU-6121 42/70-150', '1004466170']) : (p > 150 ? ['MXSU-5131 24/95-240', '1004466150'] : ['MXSU-5121 24/50-150', '1004466160']); };
+const uoOmOn = s => s.c.uoOmez && ['S', 'PS'].includes(s.uoTyp) && !uoPS(s);
 const koncTxt = (K, kl) => K[0] + ', SAP ' + K[1] + (K[2] ? ', ZMP ' + K[2] : '') + ' (' + kl + ')';
 // ---------- úsekové odpínače vn venkovní – KL A203: komorové ruční Fla (063E–076A), dálkově ovládané DOÚ Fla (023F–036A), bezkomorové Flc 38,5 kV (051E–058E) a SEZ UVEI / OTE 25 kV (090B–093B)
 const UOJB = [10.5, 12, 13.5];
@@ -322,7 +323,7 @@ function UO_SLOTS(){ return [
     {g:'Úsekový odpínač', id:'odpinac', n:'Provedení odpínače', key:'uoTyp', opts:() => Object.keys(UOPROV).filter(p => UOPROV[p].m === (spec.typ === 'q' ? 'ps' : 'jb')).map(p => ({v:p, t:UOPROV[p].t, sub:UOPROV[p].s + (p === 'R' ? ' · jen v odůvodněných případech (fázová vzdálenost, výška vodičů, podchod)' : ''), ok:s => uoOk(s, p, s.uoDruh)}))},
     {id:'uoDruh', n:'Druh odpínače', key:'uoDruh', fixed:1, show:s => s.c.odpinac, opts:() => Object.keys(UODRUH).map(d => ({v:d, t:UODRUH[d].t, sub:(X => X ? 'KL ' + X.kl + ' · ' + X.t + ' · SAP ' + X.sap + ' · ' + X.vyr : UODRUH[d].s)(uoX(spec, spec.uoTyp, d)), ok:s => uoOk(s, s.uoTyp, d)}))},
     {id:'uoMer', n:'Měření napětí a proudu', key:'uoMer', fixed:1, show:s => s.c.odpinac && s.uoDruh === 'd', opts:[{v:'0', t:'Bez měření', sub:'základní provedení DOÚ'}, {v:'200', t:'Měření 3×I + 3×U, 200 A', sub:'snímače VSO a CSO z výroby, ZMP XGB63 / XGB64'}, {v:'300', t:'Měření 3×I + 3×U, 300 A', sub:'snímače VSO a CSO z výroby, ZMP KCB97 / KDB06'}]},
-    {id:'uoOmez', n:'Omezovače přepětí u odpínače', show:s => s.c.odpinac && ['S', 'PS'].includes(s.uoTyp), opts:() => ano('3× omezovač přepětí na konzole', (spec.kv === 35 ? 'CUB12 35 kV' : 'CUB08 22 kV') + ' · konzola ' + (spec.typ === 'q' ? (spec.kv === 35 ? 'BLB31 ES-PS 661-10' : 'BLB30 ES-PS 660-10') + ' (A202.019B)' : (spec.kv === 35 ? 'BLB33 35 kV na JB (1500 mm)' : 'BLB32 22 kV na JB (1100 mm)')))},
+    {id:'uoOmez', n:'Omezovače přepětí u odpínače', show:s => s.c.odpinac && ['S', 'PS'].includes(s.uoTyp), opts:() => ano('3× omezovač přepětí na konzole', (spec.kv === 35 ? 'CUB12 35 kV' : 'CUB08 22 kV') + ' · konzola ' + (spec.typ === 'q' ? (spec.kv === 35 ? 'BLB31 ES-PS 661-10' : 'BLB30 ES-PS 660-10') + ' (A202.019B)' : (spec.kv === 35 ? 'BLB33 35 kV na JB' : 'BLB32 22 kV na JB')))},
   ]; }
 const SLOTS = {
   b: [
@@ -507,7 +508,7 @@ const INFO = {
   odpinac: s => { const X = uoX(s), G = uoGeo(s); return ['Úsekový odpínač VN 400 A pro rozdělení vedení na úseky.', ['Provedení podle místa: do vedení na vrchol JB (R) jen v odůvodněných případech, jinak pod vedení (N) nebo svislý (S). Na příhradový stožár svislý nebo jednopólový E nad / pod konzolami.', 'Druhy: bezkomorový (ruční), komorový s olejovými komorami (ruční nebo dálkově ovládaný DOÚ).', '25 kV všechny regiony (pro sítě 10 a 22 kV), 38,5 kV jen Sever a Východ.', 'Pohon a ZMP se volí podle délky JB, na stožáru podle délky táhla D (program počítá D = ' + String(G.D).replace('.', ',') + ' m).', X ? 'Vybráno: ' + X.t + ' (' + X.vyr + '), SAP ' + X.sap + ', KL ' + X.kl + '.' : 'Pro tuto kombinaci KL není.']]; },
   uoDruh: () => ['Druh úsekového odpínače.', ['Bezkomorový: Flc (DRIBO) 38,5 kV, UVEI / OTE (SEZ) 25 kV. KL PTS úzká pro stožárové TS odkazuje na bezkomorové svislé.', 'Komorový Fla: zhášecí komory s 0,5 l oleje, bezúdržbový 20 let.', 'DOÚ: motorový pohon 24 V DC z akumulátorů, napájení z VPT, řídicí jednotka RTU7M s GSM, skříň IP43.']],
   uoMer: () => ['Měření napětí a proudu u DOÚ.', ['Kapacitní snímače napětí VSO a snímače proudu CSO v každé fázi, osazené z výroby.', 'Rozsah 200 nebo 300 A; s měřením se mění řídicí jednotka (XGB73 místo XGB74) a přidá se příslušenství k měření podle délky.']],
-  uoOmez: s => ['Omezovače přepětí u svislého odpínače.', ['Podle KL svislého odpínače: omezovač ' + (s.kv === 35 ? 'CUB12 35 kV' : 'CUB08 22 kV') + ' na konzole ' + (s.typ === 'q' ? 'ES-PS (A202.019B)' : (s.kv === 35 ? 'BLB33 1500 mm' : 'BLB32 1100 mm')) + '.', 'Typicky u kabelového svodu.']],
+  uoOmez: s => ['Omezovače přepětí u svislého odpínače.', ['Podle KL svislého odpínače: omezovač ' + (s.kv === 35 ? 'CUB12 35 kV' : 'CUB08 22 kV') + ' na konzole ' + (s.typ === 'q' ? 'ES-PS (A202.019B)' : (s.kv === 35 ? 'BLB33' : 'BLB32') + ' na JB')) + '.', 'Podle obr. 4 v KL A0203.029F: plochá konzola přímo na sloupu pod snímači, omezovače vodorovně od sloupu, volným koncem na přípojném bodě XEB94 ve svislici kabelového svodu, k odpínači praporce Cu BLB34. Konzola ani omezovače nejsou součástí dodávky odpínače.', 'Rozměry konzoly BLB32 / BLB33 KL neuvádí – kresleno podle obrázku.', 'Typicky u kabelového svodu.']],
   misto: () => ['Kde je odpínač ve vedení.', ['Svislé bezkomorové odpínače (OTE, Flc S na JB) jsou podle KL jen pro odbočky, přípojky a kabelové svody.', 'Kabelový svod vyžaduje svislé provedení.']],
   zebrik: () => ['Provozní žebřík k obsluze odpínače.', ['KL A203.001D: v určeném případě žebřík 2,3 nebo 4,0 m (ZMP JHB03–JHB06) + 2 svorky SR02.']],
   uoTab: () => ['Označení úsekového odpínače.', ['Tabulka s číslem ÚO a výstražná tabulka.']],
@@ -925,8 +926,8 @@ function buildPole(s){
     if(X) lab('Úsekový odpínač ' + X.t + ' (' + X.vyr + ')' + ', 400 A, SAP ' + X.sap, ends.length ? vadd(ends[2][1], [.25, .15, .1]) : [1, y, 0], 'KL ' + X.kl);
     // kabelový svod pod odpínačem
     gate(s.c.odpinac && s.c.kabelVN && s.uoMisto === 'svod');
-    if(ends.length === 3){ const zk = rAt(zo - 1) + .25, x = -(rAt(1) + .12);
-      ends.forEach((e, i) => { const t = [e[1][0] * .5, zo - .9, zk]; pins(vadd(t, [0, -.3, 0]), [0, 1, 0], .3, .04, 'insul', 5); pwire([e[1], [e[1][0], e[1][1] - .25, e[1][2]], t], .02, 'cond'); pwire([vadd(t, [0, -.3, 0]), [x, zo - 1.6, zk * .5], [x, 1.5, 0]], .035, 'cable'); });
+    if(ends.length === 3){ const om = uoOmOn(s), zk = om ? rAt(zo - .45) + .48 : rAt(zo - 1) + .25, x = -(rAt(1) + .12);
+      ends.forEach((e, i) => { const t = [e[1][0] * .5, zo - .9, zk]; pins(vadd(t, [0, -.3, 0]), [0, 1, 0], .3, .04, 'insul', 5); pwire(om ? [e[1], [e[1][0], e[1][1] - .25, e[1][2]], [t[0], zo - .45, zk], t] : [e[1], [e[1][0], e[1][1] - .25, e[1][2]], t], .02, 'cond'); pwire([vadd(t, [0, -.3, 0]), [x, zo - 1.6, zk * .5], [x, 1.5, 0]], .035, 'cable'); });
       pcyl([x, -.9, 0], [x, 2.5, 0], .05, .05, 'pipe'); lab('Kabelový svod ' + s.kabelVNtyp + ', venkovní koncovky ' + koncTxt(koncVenk(s), 'A407.002G') + ', ochranná trubka do 2,5 m', [.5, zo - 1.2, zk], 'A2, A402.001F'); }
     gate(s.c.odpinac);
     // pohon a táhlo
@@ -941,10 +942,17 @@ function buildPole(s){
         if(s.uoMer !== '0') lab('Měření 3×I + 3×U ' + s.uoMer + ' A – kapacitní snímače VSO a proudové CSO na rámu odpínače', ends.length ? vadd(ends[0][1], [-.3, -.3, 0]) : [0, y, 0], X.kl);
       } else { pbox([px - .02, 1.1, 0], [.22, .32, .16], 'steel'); lab('Ruční pohon s táhlem' + (pp ? ', SAP ' + pp : '') + (uoPS(s) ? ', D = ' + String(G.D).replace('.', ',') + ' m' : ''), [px - .1, 1.1, 0], X.kl); } }
     lvl(y, '+' + y.toFixed(3).replace('.', ',') + ' odpínač');
-    if(s.c.uoOmez && ['S', 'PS'].includes(s.uoTyp) && ends.length){ const yo = zo - .45, zz = rAt(yo) + .42, W = s.kv === 35 ? .75 : .55;
+    // konzola omezovačů BLB32 / BLB33 (KL A0203.029F obr. 4, poz. 5–8): plochá příčka přímo na líci sloupu pod snímači,
+    // omezovače vodorovně od sloupu, volným koncem na přípojném bodě (XEB94) ve svislici kabelového svodu, praporce Cu (BLB34) k odpínači
+    if(uoOmOn(s) && ends.length){ const yo = zo - .45, r0 = rAt(yo), zO = r0 + .48, xs = ends.map(e => e[1][0] * .5), xm = Math.max(...xs.map(Math.abs)) + .12;
+      pseg([-xm, yo, r0 + .05], [xm, yo, r0 + .05], .06, 'steel'); [-1, 1].forEach(k => pseg([k * .12, yo, r0], [k * .12, yo, r0 + .05], .04, 'steel'));
+      xs.forEach((u, i) => { const a = [u, yo, r0 + .08], t = pins(a, [0, 0, 1], zO - .03 - a[2], .04, 'arr', 6); pbox(vadd(t, [0, 0, .02]), [.05, .05, .04], 'cu');
+        if(s.uoMisto !== 'svod' || !s.c.kabelVN) pwire([vadd(t, [0, 0, .02]), [ends[i][1][0], ends[i][1][1] - .25, ends[i][1][2]], ends[i][1]], .012, 'cond'); });
+      lab('Konzola omezovačů ' + (s.kv === 35 ? 'BLB33 35 kV' : 'BLB32 22 kV') + ' na JB pod snímači + 3× omezovač ' + (s.kv === 35 ? 'CUB12 35 kV' : 'CUB08 22 kV') + ' vodorovně, přípojné body XEB94, praporce Cu BLB34', [xm, yo, zO], X ? X.kl : ''); }
+    if(s.c.uoOmez && s.uoTyp === 'PS' && uoPS(s) && ends.length){ const yo = zo - .45, zz = rAt(yo) + .42, W = s.kv === 35 ? .75 : .55;
       pseg([0, yo, rAt(yo)], [0, yo, zz], .06, 'steel'); pseg([-W - .2, yo, zz], [W + .2, yo, zz], .07, 'steel');
       [-W, 0, W].forEach((u, i) => { const t = pins([u, yo + .03, zz + .02], [0, 1, 0], .32, .04, 'arr', 6); pwire([t, ends[i][1]], .012, 'cond'); });
-      lab('3× omezovač přepětí ' + (s.kv === 35 ? 'CUB12 35 kV' : 'CUB08 22 kV') + ' na konzole ' + (uoPS(s) ? (s.kv === 35 ? 'BLB31' : 'BLB30') + ' ES-PS' : (s.kv === 35 ? 'BLB33 (1500 mm)' : 'BLB32 (1100 mm)')), [W + .2, yo, zz], uoPS(s) ? 'A202.019B' : X ? X.kl : ''); }
+      lab('3× omezovač přepětí ' + (s.kv === 35 ? 'CUB12 35 kV' : 'CUB08 22 kV') + ' na konzole ' + (uoPS(s) ? (s.kv === 35 ? 'BLB31' : 'BLB30') + ' ES-PS' : (s.kv === 35 ? 'BLB33' : 'BLB32')), [W + .2, yo, zz], uoPS(s) ? 'A202.019B' : X ? X.kl : ''); }
     gate(s.c.odpinac && s.c.zebrik && !lat);
     { const len = s.zebrik === '4.0' ? 4.0 : 2.3, y1 = zo - .2, y0 = y1 - len, xz = rAt(y0) + .06;
       for(const g of [-.17, .17]) pseg([xz, y0, g], [rAt(y1) + .06, y1, g], .05, 'steel');
