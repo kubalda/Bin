@@ -405,7 +405,7 @@ const SLOTS = {
     {id:'vedeni', n:'Vodiče vedení VN', key:'vodic', opts:['35/6','42/7','50/8','70/11','95/15','110/22'].map(v => ({v:'AlFe ' + v, t:'AlFe ' + v, sub:'venkovní vedení, KL A206.001N'}))},
     {id:'kabelVN', n:'Kabelový svod VN', key:'kabelVNtyp', show:s => s.uoMisto === 'svod', opts:kvnOpts('kabelový svod s koncovkami pod odpínačem')},
     ...UO_SLOTS(),
-    {g:'Uzemnění a označení', id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'2', t:'Uzemnění pro odpínač na JB + kruhy R 1 m a R 2 m', sub:'KL A203.001D, ZMP JMB80 / JMB81, FeZn 30×4'}, {v:'1', t:'Uzemnění pro odpínač na JB + kruh R 1 m', sub:'KL A203.001D, ZMP JMB80 / JMB81, FeZn 30×4'}]},
+    {g:'Uzemnění a označení', id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'2', t:'Uzemnění pro odpínač na JB + kruhy R 1 m a R 2 m', sub:'KL A203.001D, ZMP JMB80 (Morava JMB81), FeZn 30×4'}, {v:'1', t:'Uzemnění pro odpínač na JB + kruh R 1 m', sub:'KL A203.001D, ZMP JMB80 (Morava JMB81), FeZn 30×4'}]},
     {id:'zebrik', n:'Provozní žebřík', key:'zebrik', opts:[['2.3', '2,3 m'], ['4.0', '4,0 m']].map(([v, t]) => ({v, t:'Žebřík provozní ÚO ' + t, sub:'KL A203.001D, A202.291 · ZMP ' + (v === '2.3' ? 'JHB03 (na zemi) / JHB04 (ve výšce)' : 'JHB05 / JHB06') + ' + 2 svorky SR02'}))},
     {id:'stupacky', n:'Stupačky', opts:ano('Stupačky na sloup', 'KL A202.292G')},
     {id:'uoTab', n:'Označení odpínače', opts:ano('Tabulka s označením ÚO', 'číslo úsekového odpínače + výstražná tabulka')},
@@ -539,7 +539,7 @@ function partsOf(id, s){ const out = [];
   if(id === 'skelet' && s.typ === 'k'){ const K = KIO[s.kioTyp] || KIO.uf3048; out.push(['Omezovače přepětí v rozváděči VN', K.kl], ['Průchodky Hauff VN HSI 150 (4×), NN HSI 90 (8×), HDPE (8×)', K.kl], [(K.kv === 35 ? 'Propojení VN–TR 35-CXEKCY 1×50/16 (A402.004B, SAP 1002826220)' : 'Propojení VN–TR 22-CXEKCY 1×35/16') + ', NN–TR 2× 1-CYY 1×240 (A401.004A)', K.kl], ['Osvětlení, zásuvka, tabulky, zábrany, obvodový vodič, signalizace dveří', K.kl], ['Doprava a usazení jeřábem', K.kl]); }
   if(id === 'sloup' && s.typ === 'p'){ const PT = PTSD[s.ptsTyp] || PTSD.uzka; out.push(['Konzola VN „loďka“, SAP 1003556000', PT.kl], ['Konzola pojistek, SAP 1003556010', PT.kl], ['Konzola pod 1 TR, SAP 1003556020', PT.kl], ['Konzoly NN a RST, držáky trubek', PT.kl]); }
   if(id === 'odpinac' && (s.typ === 'u' || s.typ === 'q')) uoParts(s).forEach(L => out.push(L));
-  if(id === 'sloup' && s.typ === 'u' && UOSL[s.sloupKey]) out.push(['Sloup ' + (isKI(s) ? 'ELV Produkt ZMP ' + UOSL[s.sloupKey][1] : 'Majdalena ZMP ' + UOSL[s.sloupKey][0]) + ', montáž odpínače JMB82, uzemnění JMB80 / JMB81, značení DQB08–10, měření DQB18', 'A203.001D']);
+  if(id === 'sloup' && s.typ === 'u' && UOSL[s.sloupKey]) out.push(['Sloup ' + (isKI(s) ? 'ELV Produkt ZMP ' + UOSL[s.sloupKey][1] : 'Majdalena ZMP ' + UOSL[s.sloupKey][0]) + ', montáž odpínače JMB82, uzemnění ' + (s.reg === 'morava' ? 'JMB81 (Morava)' : 'JMB80') + ', značení DQB08–10, měření DQB18', 'A203.001D']);
   if(id === 'pojistky' && s.c.pojistky) out.push(['Omezovače přepětí ve spodku', 'B520.001E / 003E']);
   if(id === 'vnRozv' && s.typ === 'k' && s.c.vnRozv) out.push(['Omezovače přepětí VN', (KIO[s.kioTyp] || KIO.uf3048).kl], ['Držák 3 náhradních pojistek VN', (KIO[s.kioTyp] || KIO.uf3048).kl]);
   return out; }
@@ -1011,7 +1011,7 @@ function buildPole(s){
     pring([0, -.5, 0], r1, 'fezn'); if(s.uzemTyp !== '1'){ pring([0, -1, 0], r2, 'fezn'); pwire([[r1, -.5, 0], [r2, -1, 0]], .03, 'fezn'); }
     pwire([[-rAt(-.5) - .02, -.5, .1], [-rAt(1.8) - .02, 1.8, .1]], .025, 'fezn'); pbox([-rAt(1.8) - .04, 1.8, .1], [.07, .1, .05], 'steel');
     if(ts && s.c.trafo) pwire([[-rAt(1.9) - .02, 1.9, .1], [-rP - .02, yPlat - .1, .1], [-.5, yPlat - .05, rP + .3]], .02, 'fezn');
-    lab((s.typ === 'u' ? 'Uzemnění pro odpínač na JB (ZMP JMB80 / JMB81 dle regionu), ' : '') + 'Uzemnění FeZn 30×4 – kruh R ' + f2(r1) + ' m (0,5 m)' + (s.uzemTyp !== '1' ? ' a R ' + f2(r2) + ' m (1,0 m)' : ''), s.uzemTyp === '1' ? [-r1, -.5, 0] : [-r2, -1, 0], 'PNE 33 3301-1, TST 0017');
+    lab((s.typ === 'u' ? 'Uzemnění pro odpínač na JB (ZMP ' + (s.reg === 'morava' ? 'JMB81 – Morava' : 'JMB80') + '), ' : '') + 'Uzemnění FeZn 30×4 – kruh R ' + f2(r1) + ' m (0,5 m)' + (s.uzemTyp !== '1' ? ' a R ' + f2(r2) + ' m (1,0 m)' : ''), s.uzemTyp === '1' ? [-r1, -.5, 0] : [-r2, -1, 0], 'PNE 33 3301-1, TST 0017');
     lab('Zemnicí svod se zkušební svorkou 1,8 m', [-rAt(1.8) - .04, 1.8, .1]);
     if(s.uzemTyp !== '1') dimH([-r2, -1, 0], [r2, -1, 0]); else dimH([-r1, -.5, 0], [r1, -.5, 0]);
   }
