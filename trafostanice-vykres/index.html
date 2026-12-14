@@ -204,7 +204,7 @@ const POJSP = {
 const POJSAP = {'10/24':{6:['1004254970', 'CZB21'], 10:['1004254990', 'CZB22'], 16:['1004254990', 'CZB23'], 20:['1004255000', 'CZB24'], 25:['1004255010', 'CZB25'], 32:['1004255020', 'CZB26'], 40:['1004255030', 'CZB27'], 50:['1004255040', 'CZB28'], 63:['1004255050', 'CZB29'], 80:['1004255060', 'CZB30'], 100:['1004255070', 'CZB31']},
   '38,5':{6:['1004272590', 'CZB37'], 10:['1004272600', 'CZB38'], 16:['1004272610', 'CZB39'], 20:['1004272620', 'CZB40'], 25:['1004272630', 'CZB41'], 32:['1004272640', 'CZB42'], 40:['1004272650', 'CZB43'], 50:['1004272660', 'CZB44']}};
 const pojTxt = s => { const A = pojistka(s); if(!s.c.trafo || !A) return ''; const u = s.kv === 35 ? '38,5' : '10/24', Q = (POJSAP[u] || {})[A] || [];
-  return '3× pojistka VN VVT-D3 ' + u + ' kV ' + A + ' A (ETI, ' + (s.kv === 35 ? '537' : '442') + ' mm)' + (Q[0] ? ', SAP ' + Q[0] + ', ZMP ' + Q[1] + (u === '10/24' && A === 10 ? ' (v KL má 10 A i 16 A stejné SAP – ověřit)' : '') : ' – podle tabulky B505 ' + A + ' A, ale v soupisu SAP KL není (nejmenší je 6 A, SAP ' + POJSAP[u][6][0] + ') – ověřit'); };
+  return '3× pojistka VN VVT-D3 ' + u + ' kV ' + A + ' A (ETI, ' + (s.kv === 35 ? '537' : '442') + ' mm)' + (Q[0] ? ', SAP ' + Q[0] + ', ZMP ' + Q[1] + (u === '10/24' && A === 10 ? ' (v KL má 10 A i 16 A stejné SAP – ověřit)' : '') : ' – ' + A + ' A podle tabulky B505.002F pro Un ' + s.kv + ' kV; v soupisu SAP KL tato pojistka není, SAP doplnit'); };
 const pojSub = k => 'KL ' + POJSP[k].kl + ' · patrona ' + POJSP[k].pat + ', s omezovači přepětí · ' + (spec.c.trafo && pojistka(spec) ? pojTxt(spec) + ' k ' + spec.kva + ' kVA' : 'proud pojistek se doplní podle transformátoru');
 function rstOk(k, s){ const R = RST[k]; if(s.c.trafo && (s.kva < R.lo || s.kva > R.hi)) return R.kl.split(' ')[0] + ': pro transformátor ' + R.lo + '–' + R.hi + ' kVA'; return true; }
 const rstOpt = k => ({v:k, t:RST[k].n, sub:'KL ' + rstKL(k, spec) + (isKI(spec) ? ' (KI)' : ' (PRO8)') + ' · ' + RST[k].vmin + '–' + RST[k].vmax + ' vývodů' + (spec.c.trafo && rstOk(k, spec) === true ? ' · ' + (k === 'r04' ? 'pojistky gTr' : 'jistič ' + ((k.endsWith('10') ? JIST10 : JIST06)[spec.kva] || [''])[0].slice(0, 5)) : '') + ' · trafo ' + RST[k].lo + '–' + RST[k].hi + ' kVA · ' + RST[k].w * 1000 + '×' + RST[k].h * 1000 + '×' + RST[k].d * 1000 + ' mm', ok:s => rstOk(k, s)});
@@ -1507,7 +1507,7 @@ $('png').addEventListener('click', async () => {
 $('svgb').addEventListener('click', () => offer(new Blob([sheetSVG().svg], {type: 'image/svg+xml'}), fname('svg')));
 $('mclose').addEventListener('click', () => $('modal').classList.remove('on'));
 
-window.tsDebug = () => ({spec, notes, SLOTS, optsOf, curIdx, valid, okOf});
+window.tsDebug = () => ({spec, notes, SLOTS, optsOf, curIdx, valid, okOf, pojTxt});
 markMode(); refresh();
 window.__ts = {spec: () => spec, P: () => P.length, cur};
 }
