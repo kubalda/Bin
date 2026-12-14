@@ -183,7 +183,7 @@ const SLOTS = {
     {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'kabelový svod s koncovkami', ok:kabOk}))},
     {g:'Trafostanice', id:'pojistky', n:'Pojistkové spodky a pojistky VN', key:'pojSp', opts:() => Object.keys(POJSP).map(k => ({v:k, t:POJSP[k].t, sub:pojSub(k) + ' · ' + POJSP[k].reg, ok:POJSP[k].ok}))},
     {id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('b')},
-    {id:'svodice', n:'Omezovače přepětí', opts:ano('Omezovače přepětí VN', 'na víku transformátoru', s => s.c.pojistky ? 'Omezovače přepětí jsou součástí pojistkového spodku (B520.001E / B520.003E)' : true)},
+    {id:'svodice', n:'Omezovače přepětí', key:'omTyp', opts:() => Object.keys(OMEZ).map(k => ({v:k, t:OMEZ[k].typ + ' (' + OMEZ[k].kv + ' kV, ' + OMEZ[k].pri + ')', sub:'KL ' + OMEZ[k].kl + ' · TE Connectivity · Uc ' + OMEZ[k].uc + ' kV · SAP ' + OMEZ[k].sap + ' · ' + OMEZ[k].reg, ok:s => omOk(k, s)}))},
     {id:'rozvNN', n:'Rozváděč NN', key:'rstTyp', opts:() => Object.keys(RST).map(rstOpt)},
     {id:'rstMont', n:'Umístění rozváděče', key:'rstMont', fixed:1, show:s => s.c.rozvNN && RST[s.rstTyp], opts:['sloup', 'podstavec'].map(v => ({v, t:v === 'sloup' ? 'Na dříku sloupu' : 'Na podstavci', sub:v === 'sloup' ? 'konzoly na dříku' : 'samostatně stojící, 800 mm nad terénem', ok:s => { const R = RST[s.rstTyp]; if(!R || R.mont.includes(v)) return true; const w = MONT_WHY[v]; return w.slice(2); }}))},
     {id:'vyvOdp', n:'Vývodové odpínače NN', key:'vyvOdp', show:s => s.c.rozvNN && RST[s.rstTyp], opts:() => Object.keys(ODP).map(k => ({v:k, t:'Lištový odpínač ' + k + ' A – ' + odpTyp(k, spec), sub:'KL ' + ODP[k].kl + ' · pojistky vel. ' + ODP[k].vel + ' · svorky ' + ODP[k].mm[0] + '–' + ODP[k].mm[1] + ' mm²'}))},
@@ -211,7 +211,7 @@ const SLOTS = {
   ]
 };
 const DEF = {typ:'', nazev:'', cislo:'', kv:22, kva:250, herm:1, trafoKey:'250h', sloupKey:'12/10', sloupL:12, sloupF:10, zemina:'Jíly, hlíny - tuhé', konz:'rovinna', vodic:'AlFe 70/11', kabelVNtyp:'22-AXEKVCEY 3×1×120', pojSp:'25', stozarKey:'12/40', uoTyp:'r25', zebrik:'2.3',
-  reg:'stred', vyvOdp:'400', gG:'160', rstTyp:'', rstMont:'sloup', vyvody:4, kabelNNtyp:'NAYY-J 4×240', uzemTyp:'2', vnTyp:'airset', vnPole:3, c:{}};
+  reg:'stred', vyvOdp:'400', gG:'160', omTyp:'nmp24', rstTyp:'', rstMont:'sloup', vyvody:4, kabelNNtyp:'NAYY-J 4×240', uzemTyp:'2', vnTyp:'airset', vnPole:3, c:{}};
 let drawing = null, openSlot = null, notes = [];
 let spec = load() || JSON.parse(JSON.stringify(DEF));
 function load(){ try{ const s = JSON.parse(localStorage.getItem('ts-sestava')); return s && s.c ? Object.assign(JSON.parse(JSON.stringify(DEF)), s) : null; }catch(e){ return null; } }
@@ -323,6 +323,19 @@ const POJ = {22: {50:4, 100:6, 160:10, 250:16, 400:20, 630:25, 1000:50}, 10: {50
 function pojistka(s){ return (POJ[s.kv] || POJ[22])[s.kva] || ''; }
 const POJKL = {10:'B505.002F', 22:'B505.002F', 35:'B505.003F'};
 // jištění nn – KL B504 (osazení podle výkonu DTR), B506 (pojistky gTr / gG), B507 (jističe 3VA s ETU345), B508 (lištové odpínače)
+// omezovače přepětí vn – KL A220.x/B530.x/620.x/770.x rev. D (TE Connectivity OCP1, šedé silikonové pouzdro)
+const OMEZ = {
+  nmp24: {typ:'OCP1-24S-B3-NMP', kv:22, uc:24, pri:'na vodič', kl:'A220.1, B530.2', sap:'1004337010', h:.26, reg:'všechny regiony', kab:0},
+  nhl24: {typ:'OCP1-24S-B3-NHL', kv:22, uc:24, pri:'2 kabelová oka', kl:'A430.1, B530.1', sap:'1004336990', h:.26, reg:'všechny regiony', kab:1},
+  nmp39: {typ:'OCP1-39M-B3-NMP', kv:35, uc:39, pri:'na vodič', kl:'A220.2, B530.4', sap:'1004337020', h:.38, reg:'regiony Sever a Východ', kab:0},
+  nhl39: {typ:'OCP1-39M-B3-NHL', kv:35, uc:39, pri:'2 kabelová oka', kl:'A430.2, B530.3', sap:'1004337000', h:.38, reg:'regiony Sever a Východ', kab:1}};
+function omOk(k, s){ const O = OMEZ[k];
+  if(s.c.pojistky) return 'Omezovače přepětí jsou součástí pojistkového spodku (B520.001E / B520.003E)';
+  if(s.kv !== O.kv) return 'KL ' + O.kl + ': omezovač je pro venkovní sítě ' + O.kv + ' kV' + (s.kv === 10 ? ' – KL omezovače pro 10 kV zatím chybí' : '');
+  if(O.kv === 35 && !['sever', 'vychod'].includes(s.reg)) return 'KL ' + O.kl + ': omezovač 35 kV je jen pro regiony Sever a Východ';
+  if(O.kab && !s.c.kabelVN) return 'KL ' + O.kl + ': provedení pro 2 kabelová oka je pro DTS s kabelovým zaústěním – zvol kabelový přívod VN';
+  if(!O.kab && s.c.kabelVN) return 'KL ' + O.kl + ': provedení na vodič je pro DTS s přívodem venkovním vedením – při kabelovém přívodu je NHL';
+  return true; }
 const REG = {zapad:'Západ', sever:'Sever', stred:'Střed', vychod:'Východ', morava:'Morava'};
 const isKI = s => s.reg === 'morava';   // B504: varianta KI (Kovopol Industry) pro Moravu, PRO8 pro ostatní regiony
 // [objednací kód, In jističe, KL B507, kód RSTD, převod MTP]
@@ -510,8 +523,8 @@ function buildPole(s){
     lab('Transformátor ' + s.kv + '/0,4 kV, ' + s.kva + ' kVA' + (s.herm ? ', hermetický' : ', s konzervátorem'), T.side);
     const src = s.c.pojistky ? fBot.map(p => vadd(p, [0, -.02, 0])) : feed;
     src.forEach((p, i) => pwire([p, [p[0] * .8, p[1] - .35, p[2] + .12], vadd(T.vn[i], [0, .18, 0]), T.vn[i]], .018, 'cond'));
-    if(s.c.svodice){ T.vn.forEach(p => { const b = [p[0], yPlat + th + .05, tcz + td * .5 + .08]; pbox(vadd(b, [0, -.02, -.03]), [.12, .03, .1], 'steel'); const t = pins(b, [0, 1, 0], .32, .045, 'arr', 6); pwire([t, [t[0], t[1] + .06, (t[2] + p[2]) / 2], p], .012, 'cond'); });
-      lab('Omezovače přepětí VN', [T.vn[0][0], yPlat + th + .3, tcz + td * .5 + .08]); }
+    if(s.c.svodice){ T.vn.forEach(p => { const b = [p[0], yPlat + th + .05, tcz + td * .5 + .08]; pbox(vadd(b, [0, -.02, -.03]), [.12, .03, .1], 'steel'); const O = OMEZ[s.omTyp] || OMEZ.nmp24, t = pins(b, [0, 1, 0], O.h + .06, .045, 'arr', O.h > .3 ? 9 : 6); pwire([t, [t[0], t[1] + .06, (t[2] + p[2]) / 2], p], .012, 'cond'); });
+      const O = OMEZ[s.omTyp] || OMEZ.nmp24; lab('3× omezovač přepětí VN ' + O.typ + ', Uc ' + O.uc + ' kV, ' + O.pri, [T.vn[0][0], yPlat + th + .3, tcz + td * .5 + .08], O.kl); }
     lvl(T.vn[0][1], '+' + T.vn[0][1].toFixed(3).replace('.', ',') + ' vývody VN'); dimV(0, yPlat - .05, [0, 0, tcz]);
     gate(true);
     const R = RST[s.rstTyp || rstAuto(s)];
@@ -623,7 +636,7 @@ function buildModel(){
 }
 
 // ------------------------------------------------------------------ promítání a kreslení výkresu (SVG)
-const FILL = {concrete:'#dcdcd6', force:'#e23b3b', dark:'#2a2b2e', found:'#d4cfc4', steel:'#bcc1c7', porc:'#f6f3ea', insul:'#cf8f7f', cond:'#3d3f44', fuse:'#f3f3ef', sil:'#c4c9ce', arr:'#9a9ca2',
+const FILL = {concrete:'#dcdcd6', force:'#e23b3b', dark:'#2a2b2e', found:'#d4cfc4', steel:'#bcc1c7', porc:'#f6f3ea', insul:'#cf8f7f', cond:'#3d3f44', fuse:'#f3f3ef', sil:'#c4c9ce', arr:'#a9b2b9',
   trafo:'#a9bcaa', box:'#e7e9eb', cable:'#2a2b2e', vncable:'#b83a2f', pipe:'#6b6e73', fezn:'#7d858d', wall:'#ece7da', roof:'#d4cebf', door:'#a7b7ad', louv:'#6c7a72', apron:'#cfcfca', vn:'#dfe4e8', vnp:'#8ea3bd',
   // barvy rozváděčů VN podle fotografií v KL B503: [skříň, ovládací panel]
   vn_airset:'#eef0ee', vnp_airset:'#4b5157', vn_djh:'#dde1e4', vnp_djh:'#c3c9cf', vn_djhm:'#dde1e4', vnp_djhm:'#c3c9cf', vn_fluofix:'#e5e7e9', vnp_fluofix:'#24345e', vn_safeplus:'#d5d9dc', vnp_safeplus:'#a9b1b9'};
