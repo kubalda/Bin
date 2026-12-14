@@ -205,7 +205,27 @@ function rstOk(k, s){ const R = RST[k]; if(s.c.trafo && (s.kva < R.lo || s.kva >
 const rstOpt = k => ({v:k, t:RST[k].n, sub:'KL ' + rstKL(k, spec) + (isKI(spec) ? ' (KI)' : ' (PRO8)') + ' · ' + RST[k].vmin + '–' + RST[k].vmax + ' vývodů' + (spec.c.trafo && rstOk(k, spec) === true ? ' · ' + (k === 'r04' ? 'pojistky gTr' : 'jistič ' + ((k.endsWith('10') ? JIST10 : JIST06)[spec.kva] || [''])[0].slice(0, 5)) : '') + ' · trafo ' + RST[k].lo + '–' + RST[k].hi + ' kVA · ' + RST[k].w * 1000 + '×' + RST[k].h * 1000 + '×' + RST[k].d * 1000 + ' mm', ok:s => rstOk(k, s)});
 const MONT_WHY = {sloup:'p:B504.009D: SVS-P se montuje do okna příhradové stanice nebo na podstavec', podstavec:'r:B504.001D: RST 04P1 se montuje jen na dřík sloupu'};
 const ano = (t, sub, ok) => [{v:'ano', t, sub, ok}];
-const kabOk = s => s.kv === 35 ? 'Kabel 22-AXEKVCEY je pro sítě do 22 kV – KL kabelu 35 kV zatím chybí' : true;
+// kabely VN – KL A402.001F: [kv, typ, průřez/stínění, SAP, Iz v zemi A, Ø mm, ZMP volně / pevně]
+const KVND = {'22-AXEKVCE 3×1×70/16':[22, 'AXEKVCE', '1000163500', 210, 32.5, 'SNB04 / SNB54'], '22-AXEKVCE 3×1×120/16':[22, 'AXEKVCE', '1000163510', 285, 35.5, 'SNB05 / SNB55'], '22-AXEKVCE 3×1×240/25':[22, 'AXEKVCE', '1000163520', 417, 41, 'SNB08 / SNB58'],
+  '22-AXEKVCER 3×1×240/25':[22, 'AXEKVCER', '1003394900', 417, 40, 'SNB18 / SNB69'], '35-AXEKVCE 3×1×120/16':[35, 'AXEKVCE', '1000163100', 289, 39.5, 'SNB09 / SNB60'], '35-AXEKVCE 3×1×240/25':[35, 'AXEKVCE', '1000163120', 422, 45, 'SNB10 / SNB61'], '35-AXEKVCER 3×1×240/25':[35, 'AXEKVCER', '1003394920', 422, 47, 'SNB21 / SNB75']};
+const KVNK = Object.keys(KVND);
+const kabOk = (s, v) => { const K = KVND[v]; if(!K) return true;
+  if(K[0] === 35 && s.kv !== 35) return 'A402.001F: kabel 35 kV jen pro síť 35 kV';
+  if(K[0] === 22 && s.kv === 35) return 'A402.001F: kabel 22 kV nelze do sítě 35 kV – použijte 35-AXEKVCE';
+  if(K[0] === 35 && !['sever', 'vychod'].includes(s.reg)) return 'A402.001F: kabely 35 kV jen pro regiony Sever a Východ';
+  return true; };
+const kvnSub = (v, x) => { const K = KVND[v]; return (K[1] === 'AXEKVCER' ? 'retardovaný plášť (kanály, rozvodny, vývod na stožár, po 1. spojku / 1. TS) · ' : 'PE plášť, do země a mimo rozvodny · ') + 'KL A402.001F · SAP ' + K[2] + ' · Iz ' + K[3] + ' A v zemi' + (x ? ' · ' + x : ''); };
+const kvnOpts = x => KVNK.map(v => ({v, t:v, sub:kvnSub(v, x), ok:s => kabOk(s, v)}));
+const kvnPr = s => +(String(s.kabelVNtyp).match(/×(\d+)\//) || [0, 120])[1];
+// koncovky / konektory VN – KL A407.002G (venkovní za tepla), A407.001E (vnitřní za tepla), A407.003H (T-konektor 630 A)
+const koncVenk = s => { const p = kvnPr(s); return s.kv === 35 ? (p > 120 ? ['POLT-42E/1XO', '1000313280'] : ['POLT-42D/1XO', '1000313270']) : (p <= 70 ? ['POLT-24C/1XO', '1000183530', 'CKB01'] : ['POLT-24D/1XO', '1000183520', 'CKB02']); };
+const koncVnit = s => { const p = kvnPr(s); return s.kv === 35 ? (p > 120 ? ['POLT-42E/1XI', '1000183580', 'CKB25'] : ['POLT-42D/1XI', '1000183500', 'CKB24']) : (p <= 70 ? ['POLT-24C/1XI', '1000039580', 'CKB04'] : ['POLT-24D/1XI', '1000183510', 'CKB05']); };
+const tKon = s => { const p = kvnPr(s);
+  if(s.kv === 35) return s.reg === 'sever' ? (p > 70 ? ['RSTI-6853 (TE)', '1003192460', 'CMB77'] : ['RSTI-6851 (TE)', '1003192450', 'CMB98']) : (p > 150 ? ['CTS 630A 38,5/150-240 (Cellpack)', '1003149410', 'CMB40'] : p > 95 ? ['CTS 630A 38,5/95-150 (Cellpack)', '1003149400', 'CMB39'] : ['CTS 630A 38,5/50-95 (Cellpack)', '1003149390', 'CMB38']);
+  if(s.reg === 'morava') return p > 70 ? ['RSTI-5854 (TE)', '1003149070', 'CMB74'] : ['RSTI-5851 (TE)', '1003149060', 'CMB73'];
+  return p > 70 ? ['CTS 630A 24/95-240 (Cellpack)', '1003261990', 'CMB84'] : ['CTS 630A 24/25-70 (Cellpack)', '1003635700', 'CMB83']; };
+const spojVN = s => { const p = kvnPr(s); return s.kv === 35 ? (p > 150 ? ['MXSU-6131 42/150-300', '1004466180'] : ['MXSU-6121 42/70-150', '1004466170']) : (p > 150 ? ['MXSU-5131 24/95-240', '1004466150'] : ['MXSU-5121 24/50-150', '1004466160']); };
+const koncTxt = (K, kl) => K[0] + ', SAP ' + K[1] + (K[2] ? ', ZMP ' + K[2] : '') + ' (' + kl + ')';
 // ---------- úsekové odpínače vn venkovní – KL A203: komorové ruční Fla (063E–076A), dálkově ovládané DOÚ Fla (023F–036A), bezkomorové Flc 38,5 kV (051E–058E) a SEZ UVEI / OTE 25 kV (090B–093B)
 const UOJB = [10.5, 12, 13.5];
 const UORG = {S:[[5.5, 7], [7.1, 10], [10.1, 14], [14.1, 17], [17.1, 20]], E:[[5.5, 9], [9.1, 12], [12.1, 15], [15.1, 18], [18.1, 20]], ED:[[5.5, 9], [9.1, 12], [12.1, 15], [15.1, 17], [17.1, 20]],
@@ -310,7 +330,7 @@ const SLOTS = {
     {id:'zaklad', n:'Základ sloupu', key:'zemina', opts:() => ZEM.map(z => ({v:z, t:'Hranolový – ' + z.toLowerCase(), sub:'EGÚ Brno, rozměr podle sloupu: ' + (s => { const Z = zaklad(s); return String(Z.a).replace('.', ',') + ' × ' + String(Z.a).replace('.', ',') + ' × 2,0 m'; })(Object.assign({}, spec, {zemina: z}))}))},
     {g:'Vedení VN', id:'konzola', n:'Konzola VN', key:'konz', opts:[{v:'rovinna', t:'Rovinná BTS-J400 (Kamat)', sub:'ZMP XJA01, SAP 1003123520 · KL B500.001F'}].concat([['parat', 'Pařát III', 'A202.022I'], ['birdsafe', 'Pařát BirdSafe', 'A202.024A'], ['delta', 'Delta V', 'A202.021H']].map(([v, t, kl]) => ({v, t, sub:'KL ' + kl, ok:() => 'B500.001F: sloupová TS má rovinnou konzolu VN 2100 mm'})))},
     {id:'vedeni', n:'Vodiče přívodu VN', key:'vodic', opts:['35/6','42/7','50/8','70/11','95/15','110/22'].map(v => ({v:'AlFe ' + v, t:'AlFe ' + v, sub:'venkovní vedení, KL A206.001N'}))},
-    {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'kabelový svod s koncovkami', ok:kabOk}))},
+    {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:kvnOpts('kabelový svod s koncovkami')},
     {g:'Trafostanice', id:'pojistky', n:'Pojistkové spodky a pojistky VN', key:'pojSp', opts:() => Object.keys(POJSP).map(k => ({v:k, t:POJSP[k].t, sub:pojSub(k) + ' · ' + POJSP[k].reg, ok:POJSP[k].ok}))},
     {id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('b')},
     ...DTR_SLOTS(),
@@ -319,7 +339,7 @@ const SLOTS = {
     {id:'rstMont', n:'Umístění rozváděče', key:'rstMont', fixed:1, show:s => s.c.rozvNN && RST[s.rstTyp], opts:['sloup', 'podstavec'].map(v => ({v, t:v === 'sloup' ? 'Na dříku sloupu' : 'Na podstavci', sub:v === 'sloup' ? 'konzoly na dříku' : 'samostatně stojící, 800 mm nad terénem', ok:s => { const R = RST[s.rstTyp]; if(!R || R.mont.includes(v)) return true; const w = MONT_WHY[v]; return w.slice(2); }}))},
     ...NN_ATYP(),
     {id:'pojNN', n:'Pojistky vývodů NN gG', key:'gG', show:s => s.c.rozvNN && s.c.vyvOdp && RST[s.rstTyp], opts:() => { const O = ODP[spec.vyvOdp] || ODP['400']; return O.gg.map(a => ({v:String(a), t:'gG ' + O.nh + ' ' + a + ' A', sub:'KL ' + O.gkl + ' · SAP ' + O.sap[a] + ' · ETI NV/' + O.nh, ok:s => ggOk(a, s)})); }},
-    {id:'kabelNN', n:'Kabelové vývody NN', key:'kabelNNtyp', count:1, opts:() => KABNN.map(v => ({v, t:v, sub:'v zemi 0,7 m · ' + kabMm(v) + ' mm²', ok:kabNNok(v)}))},
+    {id:'kabelNN', n:'Kabelové vývody NN', key:'kabelNNtyp', count:1, opts:() => KABNN.map(v => ({v, t:v, sub:kabSub(v), ok:kabNNok(v)}))},
     {id:'trubka', n:'Ochranná trubka', opts:ano('Trubka Js 90 na sloupu', 'kabel trafo – rozváděč NN')},
     {g:'Uzemnění a označení', id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'2', t:'Kruhy R 1 m + R 2 m', sub:'FeZn 30×4, hloubka 0,5 a 1,0 m'}, {v:'1', t:'Kruh R 1 m', sub:'FeZn 30×4, hloubka 0,5 m'}]},
     {id:'stupacky', n:'Stupačky', opts:ano('Stupačky na sloup', 'KL A202.292G')},
@@ -330,7 +350,7 @@ const SLOTS = {
     {id:'ptsVar', n:'Varianta PTS', key:'ptsVar', show:s => s.c.sloup && s.ptsTyp === 'uzka', opts:() => Object.keys(PTSVAR).map(k => ({v:k, t:PTSVAR[k].t, sub:PTSVAR[k].sub + ' · KL PTS úzká', ok:PTSVAR[k].ok}))},
     {id:'zaklad', n:'Základ stožáru', key:'zemina', opts:() => ZEM.map(z => ({v:z, t:'Stupňový – ' + z.toLowerCase(), sub:'EGÚ Brno – Základy TS, a2 = ' + String(STUP[z]).replace('.', ',') + ' m'}))},
     {g:'Vedení VN', id:'vedeni', n:'Vodiče přívodu VN', key:'vodic', opts:['35/6','42/7','50/8','70/11','95/15','110/22'].map(v => ({v:'AlFe ' + v, t:'AlFe ' + v, sub:'venkovní vedení, KL A206.001N'}))},
-    {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'zemní kabel, zákryt do 2,5 m (PTS 1K)', ok:kabOk}))},
+    {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:kvnOpts('zemní kabel, zákryt do 2,5 m (PTS 1K)')},
     {g:'Trafostanice', id:'pojistky', n:'Pojistkové spodky a pojistky VN', key:'pojSp', opts:() => Object.keys(POJSP).map(k => ({v:k, t:POJSP[k].t, sub:pojSub(k) + ' · ' + POJSP[k].reg, ok:POJSP[k].ok}))},
     {id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('p')},
     ...DTR_SLOTS(),
@@ -339,7 +359,7 @@ const SLOTS = {
     {id:'rstMont', n:'Umístění rozváděče', key:'rstMont', fixed:1, show:s => s.c.rozvNN && RST[s.rstTyp], opts:['sloup', 'okno', 'podstavec'].map(v => ({v, t:{sloup:'Na stožáru (konzola)', okno:'Uvnitř dříku', podstavec:'Na podstavci'}[v], sub:{sloup:'SVS-U zády / SVS-B na vyložené konzole se vzpěrou', okno:'SVS-P v okně široké PTS', podstavec:'samostatně stojící'}[v], ok:s => { const R = RST[s.rstTyp]; if(!R) return true; if(v === 'okno') return s.ptsTyp === 'siroka' && R.mont.includes('okno') ? true : 'Do dříku se dává jen SVS-P u široké PTS'; return R.mont.includes(v) ? true : 'SVS-P se montuje do okna dříku nebo na podstavec'; }}))},
     ...NN_ATYP(),
     {id:'pojNN', n:'Pojistky vývodů NN gG', key:'gG', show:s => s.c.rozvNN && s.c.vyvOdp && RST[s.rstTyp], opts:() => { const O = ODP[spec.vyvOdp] || ODP['400']; return O.gg.map(a => ({v:String(a), t:'gG ' + O.nh + ' ' + a + ' A', sub:'KL ' + O.gkl + ' · SAP ' + O.sap[a] + ' · ETI NV/' + O.nh, ok:s => ggOk(a, s)})); }},
-    {id:'kabelNN', n:'Kabelové vývody NN', key:'kabelNNtyp', count:1, opts:() => KABNN.map(v => ({v, t:v, sub:'v zemi 0,7 m · ' + kabMm(v) + ' mm²', ok:kabNNok(v)}))},
+    {id:'kabelNN', n:'Kabelové vývody NN', key:'kabelNNtyp', count:1, opts:() => KABNN.map(v => ({v, t:v, sub:kabSub(v), ok:kabNNok(v)}))},
     {id:'trubka', n:'Ochranné trubky NN', opts:ano('Trubky Js 75/90 v držácích', 'není součástí PTS – zadává se samostatně')},
     {g:'Uzemnění a označení', id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'2', t:'Kruhy R 1 m + R 2 m', sub:'FeZn 30×4, hloubka 0,5 a 1,0 m'}, {v:'1', t:'Kruh R 1 m', sub:'FeZn 30×4, hloubka 0,5 m'}]},
     {id:'zabrana', n:'Zábrana proti výstupu', show:s => s.ptsTyp === 'uzka', opts:ano('Zábrana s trny kolem dříku', 'jen ve výjimečných případech · SAP 1003556100')},
@@ -349,13 +369,13 @@ const SLOTS = {
     {g:'Stavba', id:'skelet', n:'Kompaktní betonová stanice', key:'kioTyp', opts:() => Object.keys(KIO).map(k => ({v:k, t:KIO[k].t + ' (' + KIO[k].vyr + '), ' + KIO[k].tr + ' TR', sub:'KL ' + KIO[k].kl + ' · ' + String(KIO[k].W).replace('.', ',') + ' × ' + String(KIO[k].L).replace('.', ',') + ' m · ' + String(KIO[k].m).replace('.', ',') + ' t · ' + (KIO[k].out ? 'vnější obsluha (nepochozí), ' + {V1:'TR v rohu', V2:'TR uprostřed', K:'koncová, jen KT', 2:'2 TR'}[KIO[k].out] : 'vnitřní obsluha, přístup z ' + (KIO[k].str > 1 ? 'dvou stran' : 'jedné strany')) + ' · ' + kioReg(KIO[k]) + ' · stav. část SAP ' + KIO[k].sap[0], ok:kioOk(k)}))},
     {id:'kioStr', n:'Strana transformátoru', key:'kioStr', fixed:1, show:s => s.c.skelet, opts:[{v:'L', t:'Levá', sub:'transformátor vlevo (uvádí se ve specifikaci)'}, {v:'P', t:'Pravá', sub:'transformátor vpravo – zrcadlové provedení'}]},
     {g:'Vysoké napětí', id:'vnRozv', n:'Rozváděč VN', key:'vnTyp', fields:1, opts:() => Object.keys(VNR).map(k => ({v:k, t:VNR[k].n.split(',')[0], sub:'KL ' + VNR[k].kl + ' · ' + VNR[k].n.split(', ')[1], ok:s => { const K = KIO[s.kioTyp] || KIO.uf3048, M = K.vn[k]; if(!M) return 'KL ' + K.kl + ': do kiosku ' + K.t + ' jen ' + Object.keys(K.vn).map(x => VNR[x].n.split(' (')[0]).join(', ') + (K.kv === 35 ? ' (SafeRing 36 je v KL taky, ale jeho KL B503 chybí)' : ' – rozváděče bez SF6'); if(s.vnPole > M) return 'KL ' + K.kl + ': ' + VNR[k].n.split(',')[0] + ' v kiosku nejvýše ' + M + ' pole'; return (VNR[k].un > 30) === (s.kv === 35) ? true : VNR[k].kl + ': rozváděč ' + VNR[k].n.split(', ')[1] + ' – pro síť ' + (s.kv === 35 ? '35 kV je nutný 38,5 kV' : s.kv + ' kV je určen 25 kV'); }}))},
-    {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'do kabelových polí, průchodky HSI 150 jsou součástí stanice', ok:kabOk}))},
+    {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:kvnOpts('do kabelových polí, průchodky HSI 150 jsou součástí stanice')},
     {g:'Trafostanice', id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('k')},
     ...DTR_SLOTS(),
     {g:'Nízké napětí', id:'vyvody', n:'Počet vývodů NN', key:'vyvody', fixed:1, show:s => s.c.skelet, opts:[{v:8, t:'8 vývodů (standard)', sub:'8× lištový odpínač ZLBM2 400 A'}, {v:10, t:'10 vývodů', sub:'rozšíření o 2 vývody + 2 průchodky (samostatná položka ZMP)'}]},
     ...NN_ATYP(),
     {id:'pojNN', n:'Pojistky vývodů NN gG', key:'gG', show:s => s.c.rozvNN && s.c.vyvOdp && RST[s.rstTyp], opts:() => { const O = ODP[spec.vyvOdp] || ODP['400']; return O.gg.map(a => ({v:String(a), t:'gG ' + O.nh + ' ' + a + ' A', sub:'KL ' + O.gkl + ' · SAP ' + O.sap[a] + ' · ETI NV/' + O.nh, ok:s => ggOk(a, s)})); }},
-    {id:'kabelNN', n:'Kabelové vývody NN', key:'kabelNNtyp', opts:() => KABNN.map(v => ({v, t:v, sub:'v zemi 0,7 m · ' + kabMm(v) + ' mm²', ok:kabNNok(v)}))},
+    {id:'kabelNN', n:'Kabelové vývody NN', key:'kabelNNtyp', opts:() => KABNN.map(v => ({v, t:v, sub:kabSub(v), ok:kabNNok(v)}))},
     {g:'Uzemnění', id:'uzemneni', n:'Vnější uzemnění', key:'uzemTyp', opts:[{v:'obvod', t:'Obvodový zemnič', sub:'FeZn 30×4, 1 m od stanice, hl. 0,8 m – připojí se ve 2 protilehlých rozích'}]},
   ],
   z: [
@@ -363,7 +383,7 @@ const SLOTS = {
     {g:'Vysoké napětí – kobky', id:'kabPole', n:'Kabelová pole VN', key:'kabPr', fields:1, opts:() => Object.keys(KPR).map(k => ({v:k, t:KPR[k].t, sub:'KL ' + KPR[k].kl + ' · DRIBO · ' + String(KPR[k].un).replace('.', ',') + ' kV, 630 A, ' + KPR[k].ka + ' kA · SAP ' + KPR[k].sap, ok:kprOk(k)}))},
     {id:'trPole', n:'Trafopole VN', key:'trPr', opts:() => Object.keys(TPR).map(k => ({v:k, t:TPR[k].t, sub:'KL ' + TPR[k].kl + ' · pojistky VVT-D3 ' + (spec.c.trafo && pojistka(spec) ? pojistka(spec) + ' A (' + POJKL[spec.kv] + ')' : 'podle trafa') + ' · SAP ' + TPR[k].sap, ok:tprOk(k)}))},
     {id:'pohon', n:'Pohony přístrojů VN', key:'pohTyp', show:s => s.c.kabPole || s.c.trPole, opts:() => Object.keys(POH).map(k => ({v:k, t:POH[k].t, sub:'odpínače KL ' + POH[k].ek[0] + ' · odpojovače ITr KL ' + POH[k].itr[0] + (k === 'vm' ? ' · dálkové ovládání' : ' · na čele kobky vpravo')}))},
-    {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'do kabelových polí', ok:kabOk}))},
+    {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:kvnOpts('do kabelových polí')},
     {id:'ptp', n:'PTP pro zemní směrovou ochranu', show:s => s.c.kabPole, opts:ano('Součtový PTP Siemens 4MC9672 v každém kabelovém poli', 'KL B521.97/A · průvlekový, 1 kabel na fázi · SAP 1004361410', s => s.c.kabelVN ? true : 'B521: PTP se navléká na kabelový vývod VN – zvol kabelový přívod VN')},
     {id:'pruchodky', n:'Kabelové průchodky', opts:ano('Průchodky Hauff HSI 90', 'KL B545.001E · víko HSI 90-D1/82 pro kabely Ø 25–80 mm, těsní do 2 bar')},
     {g:'Trafostanice', id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('k')},
@@ -371,7 +391,7 @@ const SLOTS = {
     {g:'Nízké napětí', id:'rozvNN', n:'Rozváděč NN', key:'rstTyp', opts:() => ['b06','b10','p06','p10'].map(rstOpt)},
     ...NN_ATYP(),
     {id:'pojNN', n:'Pojistky vývodů NN gG', key:'gG', show:s => s.c.rozvNN && s.c.vyvOdp && RST[s.rstTyp], opts:() => { const O = ODP[spec.vyvOdp] || ODP['400']; return O.gg.map(a => ({v:String(a), t:'gG ' + O.nh + ' ' + a + ' A', sub:'KL ' + O.gkl + ' · SAP ' + O.sap[a] + ' · ETI NV/' + O.nh, ok:s => ggOk(a, s)})); }},
-    {id:'kabelNN', n:'Kabelové vývody NN', key:'kabelNNtyp', count:1, opts:() => KABNN.map(v => ({v, t:v, sub:'v zemi 0,7 m · ' + kabMm(v) + ' mm²', ok:kabNNok(v)}))},
+    {id:'kabelNN', n:'Kabelové vývody NN', key:'kabelNNtyp', count:1, opts:() => KABNN.map(v => ({v, t:v, sub:kabSub(v), ok:kabNNok(v)}))},
     {g:'Uzemnění a ostatní', id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'obvod', t:'Obvodový zemnič', sub:'FeZn 30×4, 1 m od stanice, hl. 0,8 m'}]},
     {id:'vetrani', n:'Větrání', opts:ano('Větrací žaluzie', 'trafokomora a kobky')},
     {id:'osvetleni', n:'Osvětlení', opts:ano('Osvětlení a zásuvka', 'vnitřní')},
@@ -383,7 +403,7 @@ const SLOTS = {
     {g:'Vedení VN', id:'misto', n:'Místo ve vedení', key:'uoMisto', fixed:1, opts:UOMISTO},
     {id:'konzola', n:'Konzola VN', key:'konz', show:s => s.uoTyp !== 'R', opts:[{v:'rovinna', t:'Rovinná kotevní', sub:'KL A202.023J'}].concat([['parat', 'Pařát III', 'A202.022I'], ['birdsafe', 'Pařát BirdSafe', 'A202.024A'], ['delta', 'Delta V', 'A202.021H']].map(([v, t, kl]) => ({v, t, sub:'KL ' + kl})))},
     {id:'vedeni', n:'Vodiče vedení VN', key:'vodic', opts:['35/6','42/7','50/8','70/11','95/15','110/22'].map(v => ({v:'AlFe ' + v, t:'AlFe ' + v, sub:'venkovní vedení, KL A206.001N'}))},
-    {id:'kabelVN', n:'Kabelový svod VN', key:'kabelVNtyp', show:s => s.uoMisto === 'svod', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'kabelový svod s koncovkami pod odpínačem', ok:kabOk}))},
+    {id:'kabelVN', n:'Kabelový svod VN', key:'kabelVNtyp', show:s => s.uoMisto === 'svod', opts:kvnOpts('kabelový svod s koncovkami pod odpínačem')},
     ...UO_SLOTS(),
     {g:'Uzemnění a označení', id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'2', t:'Uzemnění pro odpínač na JB + kruhy R 1 m a R 2 m', sub:'KL A203.001D, ZMP JMB80 / JMB81, FeZn 30×4'}, {v:'1', t:'Uzemnění pro odpínač na JB + kruh R 1 m', sub:'KL A203.001D, ZMP JMB80 / JMB81, FeZn 30×4'}]},
     {id:'zebrik', n:'Provozní žebřík', key:'zebrik', opts:[['2.3', '2,3 m'], ['4.0', '4,0 m']].map(([v, t]) => ({v, t:'Žebřík provozní ÚO ' + t, sub:'KL A203.001D, A202.291 · ZMP ' + (v === '2.3' ? 'JHB03 (na zemi) / JHB04 (ve výšce)' : 'JHB05 / JHB06') + ' + 2 svorky SR02'}))},
@@ -396,14 +416,14 @@ const SLOTS = {
     {g:'Vedení VN', id:'misto', n:'Místo ve vedení', key:'uoMisto', fixed:1, opts:UOMISTO},
     {id:'konzola', n:'Konzoly VN', key:'konz', opts:[1, 2, 3].map(n => ({v:'soudek' + n, t:'Soudek ' + n + ' – vyložení ' + SOUD[n].map(x => String(x).replace('.', ',')).join(' / ') + ' m', sub:'horní a spodní / prostřední vyložení / vertikální rozteč (KL A203.073A)'})).concat([{v:'rovinna', t:'Rovinná kotevní', sub:'KL A202.023J'}])},
     {id:'vedeni', n:'Vodiče vedení VN', key:'vodic', opts:['35/6','42/7','50/8','70/11','95/15','110/22'].map(v => ({v:'AlFe ' + v, t:'AlFe ' + v, sub:'venkovní vedení, KL A206.001N'}))},
-    {id:'kabelVN', n:'Kabelový svod VN', key:'kabelVNtyp', show:s => s.uoMisto === 'svod', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'kabelový svod s koncovkami pod odpínačem', ok:kabOk}))},
+    {id:'kabelVN', n:'Kabelový svod VN', key:'kabelVNtyp', show:s => s.uoMisto === 'svod', opts:kvnOpts('kabelový svod s koncovkami pod odpínačem')},
     ...UO_SLOTS(),
     {g:'Uzemnění a označení', id:'uzemneni', n:'Uzemnění', key:'uzemTyp', opts:[{v:'2', t:'Kruhy R 1 m + R 2 m', sub:'FeZn 30×4, hloubka 0,5 a 1,0 m'}, {v:'1', t:'Kruh R 1 m', sub:'FeZn 30×4, hloubka 0,5 m'}]},
     {id:'uoTab', n:'Označení odpínače', opts:ano('Tabulka s označením ÚO', 'číslo úsekového odpínače + výstražná tabulka')},
   ]
 };
-const DEF = {typ:'', nazev:'', cislo:'', kv:22, kva:250, herm:1, trafoKey:'250h', sloupKey:'12/10', sloupL:12, sloupF:10, zemina:'Jíly, hlíny - tuhé', konz:'rovinna', vodic:'AlFe 70/11', kabelVNtyp:'22-AXEKVCEY 3×1×120', pojSp:'25', stozarKey:'12/40', uoTyp:'S', uoDruh:'r', uoMer:'0', uoMisto:'hlavni', zebrik:'2.3',
-  reg:'stred', atyp:{}, hlJ:'', vyvOdp:'400', gG:'160', omTyp:'nmp24', ptsTyp:'uzka', ptsVar:'1A', kioTyp:'uf3048', kioStr:'L', trVyr:'trafocz', trU2:'0,4', kabPr:'ek16', trPr:'sea16', pohTyp:'dt', rstTyp:'', rstMont:'sloup', vyvody:4, kabelNNtyp:'NAYY-J 4×240', uzemTyp:'2', vnTyp:'airset', vnPole:3, c:{}};
+const DEF = {typ:'', nazev:'', cislo:'', kv:22, kva:250, herm:1, trafoKey:'250h', sloupKey:'12/10', sloupL:12, sloupF:10, zemina:'Jíly, hlíny - tuhé', konz:'rovinna', vodic:'AlFe 70/11', kabelVNtyp:'22-AXEKVCE 3×1×120/16', pojSp:'25', stozarKey:'12/40', uoTyp:'S', uoDruh:'r', uoMer:'0', uoMisto:'hlavni', zebrik:'2.3',
+  reg:'stred', atyp:{}, hlJ:'', vyvOdp:'400', gG:'160', omTyp:'nmp24', ptsTyp:'uzka', ptsVar:'1A', kioTyp:'uf3048', kioStr:'L', trVyr:'trafocz', trU2:'0,4', kabPr:'ek16', trPr:'sea16', pohTyp:'dt', rstTyp:'', rstMont:'sloup', vyvody:4, kabelNNtyp:'1-AYKY-J 3×240+120', uzemTyp:'2', vnTyp:'airset', vnPole:3, c:{}};
 let drawing = null, openSlot = null, notes = [];
 let spec = load() || JSON.parse(JSON.stringify(DEF));
 function load(){ try{ const s = JSON.parse(localStorage.getItem('ts-sestava')); return s && s.c ? Object.assign(JSON.parse(JSON.stringify(DEF)), s) : null; }catch(e){ return null; } }
@@ -466,7 +486,7 @@ const INFO = {
   zaklad: s => ['Základ podpěry podle EGÚ Brno – Základy TS (2013, akt. 2023).', ['Rozměr se volí podle druhu zeminy – v rozpisce je rozměr stupňů.', s.typ === 'p' && s.ptsTyp === 'siroka' ? 'Široká PTS stojí na betonovém základu se 4 svorníky M30 × 1000.' : 'Hloubku a třídu betonu ověř v podkladu EGÚ podle skutečné zeminy.']],
   konzola: s => s.typ === 'b' ? ['Rovinná konzola VN BTS-J400 (Kamat), montuje se cca 10 cm pod vrchol sloupu; kotví se na ni vedení VN.', ['KL B500.001F: ZMP XJA01, SAP 1003123520, 41,7 kg, třmen M20×310×370; dovolené vodorovné zatížení 8,5 kN a svislé 5 kN na vodič.', 'Jiné konzoly (Pařát, BirdSafe, Delta V) jsou pro vedení, ne pro BTS.']] : ['Rovinná konzola VN 2100 mm, na kterou se kotví vedení.', ['KL A202.023J (HRAZDÍRA-ELEKTRO).']],
   vedeni: () => ['Vodiče venkovního přívodu VN.', ['Lano AlFe AL1/ST1A podle A206.001N – průřez podle navazujícího vedení.']],
-  kabelVN: s => ['Kabelový přívod VN 22-AXEKVCEY.', ['Kabel je jen do 22 kV – pro 35 kV list chybí.', s.typ === 'k' ? 'Průchodky HSI 150 do kiosku jsou součástí stanice.' : s.typ === 'b' || s.typ === 'p' ? 'Při kabelovém přívodu se mění omezovače na provedení NHL (2 kabelová oka).' : 'Zaústění do kabelových polí.']],
+  kabelVN: s => ['Kabelový přívod VN podle KL A402.001F (AXEKVCE / AXEKVCER).', ['AXEKVCE (PE plášť) – do země a mimo rozvodny, od 1. spojky. AXEKVCER (retardovaný plášť) – kabelové kanály, rozvodny, vývod na stožár, po 1. spojku nebo 1. TS; spojkoviště z výrobních délek (ne umělé „u zdi“).', '22 kV: 70/16, 120/16, 240/25 mm²; 35 kV: 120/16, 240/25 mm² (jen Sever a Východ).', 'Spojky přímé za tepla ' + koncTxt(spojVN(s), 'A408.001F') + '; jinak než za tepla Ensto CJH11 (A408.002E). Přechod na papírový kabel 3Pb: spojka ' + (s.kv === 35 ? 'MXSU-42B/D/1XU-3HL, SAP 1004465910 / 1004465920' : 'MXSU-24B/C/1XU-3HL, SAP 1003149350 / 1003149360') + ' (A408.005C), jinak CATJ (A408.006D).', 'Kabelová oka plná (kvůli podélnému šíření vlhkosti): Al jádro AXEKVCE – ALU-F (A404.003G), na Cu přípojnice / svorníky přechodová ALU-KU-M (A404.004G); Cu jádro (CXEKCY, CXEKVCER) – KU-F (A404.002G).', 'Poloměr ohybu: při tažení 20 Dk, uložený 15 Dk; tažná síla max. 120·Dk [N]; pokládka nad +4 °C. Jednožilové kabely do ocelových trubek jen v trojici.', s.typ === 'k' || s.typ === 'z' ? 'Připojení do kabelových polí (kužel C, 630 A): T-konektor ' + koncTxt(tKon(s), 'A407.003H') + '. Pro RM6 s omezovači v polích K: koncovky POLT + T-adaptéry RICS s RDA24 (A407.006F).' : 'Venkovní koncovky za tepla ' + koncTxt(koncVenk(s), 'A407.002G') + '. Za studena ENSTO COT1 (A407.008E) jen když nelze použít teplo (teplota pod +4 °C, prostor).', s.typ === 'k' ? 'Průchodky HSI 150 do kiosku a propoj VN–TR (CXEKCY, A402.004B) jsou součástí stanice.' : s.typ === 'b' || s.typ === 'p' ? 'Při kabelovém přívodu se mění omezovače na provedení NHL (2 kabelová oka).' : 'Zaústění do kabelových polí.']],
   pojistky: s => ['Pojistkové spodky VN s pojistkami VVT-D3 chrání transformátor.', ['Pojistka se volí podle výkonu trafa (B505): ' + (s.c.trafo ? s.kva + ' kVA → ' + pojistka(s) + ' A.' : 'nejprve zvol trafo.'), 'Spodek B520.001E / 003E obsahuje i omezovače přepětí – ty se pak zvlášť nevolí.', 'Morava a 35 kV mají vlastní provedení – nevhodné se skryjí.']],
   trafo: s => { const T = dtrOf(s), D = dtrD(s), S = dtrSap(s), K = KIO[s.kioTyp], out = ['Hermetizovaný olejový transformátor s Al vinutím, Ekodesign 2, nátěr RAL 7033 (KL ' + T.kl + ', ' + T.vyr + ').', 'Výrobce určuje KL podle regionu: 22 kV Trafo CZ (Střed, Západ), LEMI (Morava), UKRELEKTROAPARAT (Sever, Východ); 10/22 kV LEMI (všude); 35 kV Elpro-Energo nebo Končar (Sever, Východ).'];
     if(D) out.push('Max. rozměr ' + D[0] + ' × ' + D[1] + ' × ' + D[2] + ' mm, ' + D[3] + ' kg, ztráty P0 ' + D[4] + ' W / Pk ' + D[5] + ' W, hluk LWA ' + D[6] + ' dB, kolečka ' + D[7] + ' mm.');
@@ -480,7 +500,7 @@ const INFO = {
   hlJ: () => ['Hlavní jistič NN – atyp místo standardního jističe z B504.', ['Jistič musí odpovídat výkonu trafa (B507) a rámu rozváděče (06 / 10).']],
   vyvOdp: () => ['Lištové pojistkové odpínače vývodů NN – atyp.', ['160 A: svorky 16–70 mm², pojistky NH00. 400 A: svorky 35–240 mm², pojistky NH2 (B508).']],
   pojNN: s => ['Nožové pojistky gG na vývodech NN (B506).', ['Selektivita 1 : 1,6 – pojistka vývodu nejvýše In trafa / 1,6' + (s.c.trafo ? ' = ' + Math.floor(inTr(s.kva) / 1.6) + ' A u ' + s.kva + ' kVA.' : '.'), 'Velikost pojistky musí sedět s odpínačem.']],
-  kabelNN: () => ['Kabelové vývody NN v zemi 0,7 m.', ['Průřez musí jít do svorek odpínače (160 A: 16–70 mm², 400 A: 35–240 mm²).', 'KL kabelů NN zatím chybí – typy jsou podle běžné praxe.']],
+  kabelNN: () => ['Kabelové vývody NN 1-AYKY-J (Al, PVC, 0,6/1 kV) uložené v zemi 0,7 m.', ['KL A401.002J: standardní vývod 1-AYKY-J 3×240+120; 4×240 jen z významných TS (trafo ≥ 400 kVA, ≥ 8 vývodů, doložená impedance), ukončí se v první rozpojovací skříni SR / SD a dál pokračuje kabel s redukovaným PEN; 4×240 se nespojuje s 3×240+120.', 'Průřez musí jít do svorek odpínače (160 A: 16–70 mm², 400 A: 35–240 mm²).', 'Spojky KL A406.001G (TE, smršťovací): SSU 1-L 16–25, SSU 2C-L 35–95, SSU 3-L 70–150, SSU 4-L 3×240+120 (SAP 1000084880), SSU 4-L(4×240) (SAP 1004381840).', 'Ve spojce spojovače Al bez přepážky ALU-ZE (A404.005D, např. 240 SAP 1000085240, 120 SAP 1000085270); kabelová oka Al plná ALU-F (A404.003G), na Cu svorky ALU-KU-M (A404.004G); Cu vodiče a stínění oka trubková KU-V (A404.001G).', 'Měděné 1-CYKY-J (A401.003B) jsou pro vnitřní rozvody a přípojky, ne pro vývody z TS.']],
   trubka: s => ['Ochranné trubky kabelů NN na podpěře.', [s.typ === 'p' ? 'Podle KL PTS nejsou součástí sady – zadávají se samostatně.' : 'KL ochranné trubky zatím chybí.']],
   stupacky: () => ['Stupačky na betonový sloup.', ['KL A202.292G.']],
   uzemneni: () => ['Uzemnění stanice – zemnič FeZn 30 × 4.', ['Výpočet podle PNE 33 3301-1, PNE 33 0000-1 a TST 0017 (kalkulačka uzemnění).', 'Ověř odpor uzemnění a dotyková napětí měřením.']],
@@ -516,7 +536,7 @@ function partsOf(id, s){ const out = [];
     if(s.c.kabelVN) out.push(['Konzola kabelových příchytek VN na vrchol XJB44 + boční XJB45', 'B500.001F']);
     out.push(['Montáž na stávající JB: navýšení ceny ZMP XJA13', 'B500.001F'], ['Pro venkovní vývody NN: konzola NN AlFe jednostranná XJB40 / oboustranná XJB41, podpěrné izolátory VPA XJB42', 'B500.001F']); }
   if(id === 'rozvNN' || (id === 'skelet' && s.typ === 'k')){ if(s.c.rozvNN){ out.push(['Rozváděč NN ' + rstName(s), rstKL(s.rstTyp, s)]); nnLabels(s).forEach(L => out.push(L)); out.push(['Štítek s číslem TS: ' + rstStitek(s), 'povinné']); } }
-  if(id === 'skelet' && s.typ === 'k'){ const K = KIO[s.kioTyp] || KIO.uf3048; out.push(['Omezovače přepětí v rozváděči VN', K.kl], ['Průchodky Hauff VN HSI 150 (4×), NN HSI 90 (8×), HDPE (8×)', K.kl], [(K.kv === 35 ? 'Propojení VN–TR 35-CXEKCY 1×50/16' : 'Propojení VN–TR 22-CXEKCY 1×35/16') + ', NN–TR 2× (1-YY 1×240)', K.kl], ['Osvětlení, zásuvka, tabulky, zábrany, obvodový vodič, signalizace dveří', K.kl], ['Doprava a usazení jeřábem', K.kl]); }
+  if(id === 'skelet' && s.typ === 'k'){ const K = KIO[s.kioTyp] || KIO.uf3048; out.push(['Omezovače přepětí v rozváděči VN', K.kl], ['Průchodky Hauff VN HSI 150 (4×), NN HSI 90 (8×), HDPE (8×)', K.kl], [(K.kv === 35 ? 'Propojení VN–TR 35-CXEKCY 1×50/16 (A402.004B, SAP 1002826220)' : 'Propojení VN–TR 22-CXEKCY 1×35/16') + ', NN–TR 2× 1-CYY 1×240 (A401.004A)', K.kl], ['Osvětlení, zásuvka, tabulky, zábrany, obvodový vodič, signalizace dveří', K.kl], ['Doprava a usazení jeřábem', K.kl]); }
   if(id === 'sloup' && s.typ === 'p'){ const PT = PTSD[s.ptsTyp] || PTSD.uzka; out.push(['Konzola VN „loďka“, SAP 1003556000', PT.kl], ['Konzola pojistek, SAP 1003556010', PT.kl], ['Konzola pod 1 TR, SAP 1003556020', PT.kl], ['Konzoly NN a RST, držáky trubek', PT.kl]); }
   if(id === 'odpinac' && (s.typ === 'u' || s.typ === 'q')) uoParts(s).forEach(L => out.push(L));
   if(id === 'sloup' && s.typ === 'u' && UOSL[s.sloupKey]) out.push(['Sloup ' + (isKI(s) ? 'ELV Produkt ZMP ' + UOSL[s.sloupKey][1] : 'Majdalena ZMP ' + UOSL[s.sloupKey][0]) + ', montáž odpínače JMB82, uzemnění JMB80 / JMB81, značení DQB08–10, měření DQB18', 'A203.001D']);
@@ -730,9 +750,13 @@ function NN_ATYP(){ return [
       ok:s => { const B = B507[k], f = s.rstTyp.endsWith('10') ? '10' : '06'; if(B.fr !== f) return B.kl + ': rám ' + k.slice(0, 5) + ' se do RSTD ' + f + 'xx nemontuje (B504)'; return s.kva >= B.kva[0] && s.kva <= B.kva[1] ? true : B.kl + ': jistič je pro trafo ' + B.kva.join(' a ') + ' kVA'; }}))},
   {id:'vyvOdp', n:'Vývodové odpínače NN', key:'vyvOdp', atyp:s => 'standard 400 A ' + odpTyp('400', s) + ' (výzbroj vývodů B504)', show:s => s.c.rozvNN && RST[s.rstTyp],
     opts:() => Object.keys(ODP).map(k => ({v:k, t:'Lištový odpínač ' + k + ' A – ' + odpTyp(k, spec), sub:'KL ' + ODP[k].kl + ' · pojistky vel. ' + ODP[k].vel + ' · svorky ' + ODP[k].mm[0] + '–' + ODP[k].mm[1] + ' mm²'}))}]; }
-const KABNN = ['NAYY-J 4×240', 'NAYY-J 4×150', '1-AYKY-J 4×240', '1-AYKY-J 3×120+70', 'NAYY-J 4×70', 'NAYY-J 4×50', '1-AYKY-J 3×50+35'];
+// kabely NN – KL A401.002J (1-AYKY-J, Prakab / Prysmian): [SAP, Iz v zemi A, Iz na vzduchu A, průměr mm, ZMP volně / pevně]
+const KABD = {'1-AYKY-J 3×240+120':['1000015610', 364, 338, 54, 'SMB09 / SMB18'], '1-AYKY-J 4×240':['1004345270', 364, 338, 56, 'SMB59 / SMB60'], '1-AYKY-J 3×120+70':['1000015590', 245, 216, 38.5, 'SMB06 / SMB15'],
+  '1-AYKY-J 4×70':['1000015140', 179, 152, 33.5, 'SMB05 / SMB14'], '1-AYKY-J 4×50':['1000015130', 144, 119, 30, 'SMB04 / SMB13'], '1-AYKY-J 4×35':['1000015120', 123, 99, 26.5, 'SMB03 / SMB12'], '1-AYKY-J 4×25':['1000015110', 102, 81, 24, 'SMB02 / SMB11'], '1-AYKY-J 4×16':['1000015100', 81, 61, 20, 'SMB01 / SMB10']};
+const KABNN = Object.keys(KABD);
+const kabSub = v => { const K = KABD[v]; return 'KL A401.002J · SAP ' + K[0] + ' · v zemi 0,7 m · Iz ' + K[1] + ' A v zemi · Ø ' + String(K[3]).replace('.', ',') + ' mm'; };
 const kabMm = v => Math.max(...v.split('×').slice(1).join('×').split(/[×+]/).map(Number));
-const kabNNok = v => s => { const O = s.c.rozvNN && s.c.vyvOdp && ODP[s.vyvOdp]; if(!O) return true; const m = kabMm(v); return m >= O.mm[0] && m <= O.mm[1] ? true : O.kl + ': svorky odpínače ' + s.vyvOdp + ' A jsou na ' + O.mm[0] + '–' + O.mm[1] + ' mm²'; };
+const kabNNok = v => s => { if(v === '1-AYKY-J 4×240' && !(s.kva >= 400 && +s.vyvody >= 8)) return 'A401.002J: 1-AYKY 4×240 jen pro vyvedení výkonu z významných TS (trafo min. 400 kVA, min. 8 vývodů, doložená impedance) – jinak 3×240+120'; const O = s.c.rozvNN && s.c.vyvOdp && ODP[s.vyvOdp]; if(!O) return true; const m = kabMm(v); return m >= O.mm[0] && m <= O.mm[1] ? true : O.kl + ': svorky odpínače ' + s.vyvOdp + ' A jsou na ' + O.mm[0] + '–' + O.mm[1] + ' mm²'; };
 // základy TS na betonovém sloupu – EGÚ Brno 2013/2023, strojní výkop: [h, a, b] v m
 const ZEM = ['Spraše', 'Hlinitopísčitá', 'Jíly, hlíny - měkké', 'Jíly, hlíny - tuhé', 'Jíly, hlíny - pevné', 'Jíly, hlíny - tvrdé', 'Jemné, střední písky', 'Hrubé písky', 'Štěrkovité'];
 const ZAKL = {'10.5/10':[.7,.8,1.5,1.3,1,.6,1.1,1,1], '10.5/15':[1,1.1,1.8,1.5,1.5,.8,1.4,1.3,1.3], '10.5/20':[1.2,1.3,2,1.7,1.5,1,1.6,1.5,1.4], '10.5/25':[1.4,1.5,2.2,2,1.8,1.2,1.9,1.8,1.7],
@@ -864,7 +888,7 @@ function buildPole(s){
     const x = -(rAt(H - 1.2) + .14), yk = zt - 1.15, zk = -rT - .1;
     pcyl([x, -.9, 0], [x, yk - .1, 0], .05, .05, 'cable'); pseg([-.8 - rT, yk - .1, zk], [.8 + rT, yk - .1, zk], .06, 'steel');
     [-.6 - rT, 0, .6 + rT].forEach((u, i) => { const t = pins([u, yk - .07, zk], [0, 1, 0], .38, .045, 'insul', 5); pwire([[x, yk - .1, 0], [u, yk - .3, zk], [u, yk - .07, zk]], .035, 'cable'); pwire([t, [(t[0] + phases[i][0]) / 2, (t[1] + phases[i][1]) / 2 + .2, t[2] - .2], phases[i]], .018, 'cond'); });
-    lab('Kabelový přívod VN ' + s.kabelVNtyp + ' s koncovkami', [.6 + rT, yk + .2, zk]);
+    lab('Kabelový přívod VN ' + s.kabelVNtyp + ', venkovní koncovky ' + koncTxt(koncVenk(s), 'A407.002G'), [.6 + rT, yk + .2, zk], 'A402.001F');
     if(s.typ === 'b') lab('Konzola kabelových příchytek VN na vrchol (ZMP XJB44, SAP 1004223090) a boční (ZMP XJB45, SAP 1004223100)', [-.8 - rT, yk - .35, zk], 'B500.001F');
   }
   // --- úsekový odpínač (KL A203.0xx)
@@ -902,7 +926,7 @@ function buildPole(s){
     gate(s.c.odpinac && s.c.kabelVN && s.uoMisto === 'svod');
     if(ends.length === 3){ const zk = rAt(zo - 1) + .25, x = -(rAt(1) + .12);
       ends.forEach((e, i) => { const t = [e[1][0] * .5, zo - .9, zk]; pins(vadd(t, [0, -.3, 0]), [0, 1, 0], .3, .04, 'insul', 5); pwire([e[1], [e[1][0], e[1][1] - .25, e[1][2]], t], .02, 'cond'); pwire([vadd(t, [0, -.3, 0]), [x, zo - 1.6, zk * .5], [x, 1.5, 0]], .035, 'cable'); });
-      pcyl([x, -.9, 0], [x, 2.5, 0], .05, .05, 'pipe'); lab('Kabelový svod ' + s.kabelVNtyp + ' s venkovními koncovkami, ochranná trubka do 2,5 m', [.5, zo - 1.2, zk], 'A2'); }
+      pcyl([x, -.9, 0], [x, 2.5, 0], .05, .05, 'pipe'); lab('Kabelový svod ' + s.kabelVNtyp + ', venkovní koncovky ' + koncTxt(koncVenk(s), 'A407.002G') + ', ochranná trubka do 2,5 m', [.5, zo - 1.2, zk], 'A2, A402.001F'); }
     gate(s.c.odpinac);
     // pohon a táhlo
     const px = -(rAt(1.5) + .12), ytop = s.uoTyp === 'R' ? y - .55 : zo;
@@ -1049,16 +1073,16 @@ function buildKiosk(s){
   lab('Dvě tyčové zábrany s tabulkami v trafooddílu', [xt + .8, 1.5, -z0 - t - .25], 'PNE 35 7041');
   gate(s.c.trafo && s.c.vnRozv); const xTf = x1 + vt.wf * (nv - .5);
   T.vn.forEach((pp, i) => pwire([[xTf + (i - 1) * .08, .1, vz], [xTf + (i - 1) * .08, -.25, vz], [pp[0], -.25, pp[2] - .35], [pp[0], pp[1] - .2, pp[2] - .4], pp], .03, 'vncable'));
-  lab(K.kv === 35 ? 'Propojení VN–TR 35-CXEKCY 1×50/16' : 'Propojení VN–TR 22-CXEKCY 1×35/16, konektory MSCE/EC 250 A', [(xTf + xt) / 2, -.25, vz], K.kl);
+  lab(K.kv === 35 ? 'Propojení VN–TR 35-CXEKCY 1×50/16 (A402.004B, SAP 1002826220)' : 'Propojení VN–TR 22-CXEKCY 1×35/16 (A402.004B, SAP 1000015760), konektory MSCE/EC 250 A', [(xTf + xt) / 2, -.25, vz], K.kl);
   gate(s.c.trafo && s.c.rozvNN); T.nn.forEach((pp, i) => pwire([pp, [pp[0], Hi - .25, pp[2]], [xn - .2 + i * .06, Hi - .25, nz], [xn - .2 + i * .06, R.h, nz]], .03, 'cable'));
-  lab('Propojení NN–TR 2× (1-YY 1×240) na fázi', [xp, Hi - .25, 0], K.kl);
+  lab('Propojení NN–TR 2× 1-CYY 1×240 na fázi (dříve 1-YY; SAP černý 1003193210, zelenožlutý 1003193220)', [xp, Hi - .25, 0], K.kl + ', A401.004A');
   gate(true);
   if(s.c.osvetleni){ pbox([xt, Hi - .05, 0], [.5, .05, .1], 'box'); pbox([(rx[0] + rx[1]) / 2, Hi - .2, .3], [.5, .05, .1], 'box'); lab('LED osvětlení obou oddílů a zásuvka 230 V na dveřích Rnn', [(rx[0] + rx[1]) / 2, Hi - .2, .3], K.kl); }
   INNER = false;
   if(s.c.kabelNN){ for(let i = 0; i < s.vyvody; i++){ const x = xn - .3 + (i % 5) * .15, a = (i - (s.vyvody - 1) / 2) * .22; pwire([[x, .1, nz], [x, -.6, nz], [x + Math.sin(a) * 1.5, -.7, -z0 + 1.2], [x + Math.sin(a) * 2.5, -.7, -z0 + 2.5]], .04, 'cable'); }
     lab('Kabelové vývody NN ' + s.kabelNNtyp + ' (' + s.vyvody + '×), 0,7 m, průchodky HSI 90-K/100 + víka HSI 90-D1/75', [xn + .5, -.7, -z0 + 1.8], K.kl); }
   if(s.c.kabelVN){ for(let i = 0; i < Math.max(1, nv - 1); i++){ const x = x1 + vt.wf * (i + .5); pwire([[x, .1, vz], [x, -.6, vz - .2], [x - .4, -.9, z0 - 1.2], [x - .9, -.9, z0 - 2.5]], .05, 'vncable'); }
-    lab('Kabelový přívod VN ' + s.kabelVNtyp + ', průchodky HSI 150-K/100 + víka HSI 150-D3/58', [x0 - .6, -.9, z0 - 1.6], K.kl); }
+    lab('Kabelový přívod VN ' + s.kabelVNtyp + ', průchodky HSI 150-K/100 + víka HSI 150-D3/58, T-konektory ' + koncTxt(tKon(s), 'A407.003H'), [x0 - .6, -.9, z0 - 1.6], K.kl + ', A402.001F'); }
   if(s.c.uzemneni){ const a = W / 2 + 1, b = D / 2 + 1, y = -.8; pwire([[-a, y, -b], [a, y, -b], [a, y, b], [-a, y, b], [-a, y, -b]], .03, 'fezn'); pwire([[-a, y, b], [x0 + .1, -.6, -z0 - .2]], .025, 'fezn'); pwire([[a, y, -b], [-x0 - .1, -.6, z0 + .2]], .025, 'fezn');
     lab('Obvodový zemnič FeZn 30×4, 1 m od stanice, hl. 0,8 m, připojení ve 2 protilehlých rozích', [a, y, 0], 'PNE 33 3301-1, TST 0017'); }
   gate(s.c.skelet);
@@ -1122,7 +1146,7 @@ function buildKioskOut(s){
   gate(s.c.trafo && s.c.vnRozv);
   const xTf = vx, zTf = vzc + vw / 2 - vw / nv / 2;
   T.vn.forEach((pp, i) => pwire([[X(xTf), .05, zTf + (i - 1) * .08], [X(xTf), fl + .1, zTf + (i - 1) * .08], [pp[0], fl + .1, pp[2] - .3], [pp[0], pp[1] - .2, pp[2] - .35], pp], .03, 'vncable'));
-  lab('Propojení VN–TR 22-CXEKCY 1×35/16, konektory MSCE/EC 250 A, koncovky ELTImb-1C-24', [X((xTf + xt) / 2), fl + .1, zt], K.kl);
+  lab('Propojení VN–TR 22-CXEKCY 1×35/16 (A402.004B, SAP 1000015760), konektory MSCE/EC 250 A, koncovky ELTImb-1C-24', [X((xTf + xt) / 2), fl + .1, zt], K.kl);
   // NN a AXV
   gate(true);
   const nb = .45, nh = 1.25, nwd = 1.35, nd = .4;
@@ -1135,7 +1159,7 @@ function buildKioskOut(s){
     const fp = lay === 'V2' ? [X(nnC[0] + nd / 2 + .01), nb + nh - .12, nnC[2]] : [X(nnC[0]), nb + nh - .12, nnC[2] + nd / 2 + .01];
     pplate(fp, .5, .14, lay === 'V2' ? [sg, 0, 0] : [0, 0, 1], rstStitek(s)); lab('Štítek s číslem TS na rozváděči NN: ' + rstStitek(s), fp);
     gate(s.c.trafo && s.c.rozvNN); T.nn.forEach((pp, i) => pwire([pp, [pp[0], top - .25, pp[2]], [X(nnC[0]) + (lay === 'V2' ? 0 : (i - 1.5) * .06), top - .25, nnC[2] + (lay === 'V2' ? (i - 1.5) * .06 : 0)], [X(nnC[0]) + (lay === 'V2' ? 0 : (i - 1.5) * .06), nb + nh, nnC[2] + (lay === 'V2' ? (i - 1.5) * .06 : 0)]], .03, 'cable'));
-    lab('Propojení NN–TR 2× (1-YY 1×240) na fázi', [X(xt), top - .25, nnC[2]], K.kl); gate(true); }
+    lab('Propojení NN–TR 2× 1-CYY 1×240 na fázi (dříve 1-YY; SAP černý 1003193210, zelenožlutý 1003193220)', [X(xt), top - .25, nnC[2]], K.kl + ', A401.004A'); gate(true); }
   if(lay !== 'K'){ const ax = lay === 'V2' ? [-x0 - t - .2, 1.0, z0 + t + .45] : [xT0 + .4, 1.0, zf - t - .25]; pbox([X(ax[0]), ax[1], ax[2]], lay === 'V2' ? [.3, 1.6, .6] : [.6, 1.6, .3], 'steel');
     lab('Příprava pro montážní panel AXV (rám z profilů JMK 40/22, plato MDTS) – rozváděč AXV se rozpočtuje samostatně', [X(ax[0]), 1.6, ax[2]], K.kl); }
   if(s.c.osvetleni){ pbox([X(xt), top - .05, zt], [.4, .05, .15], 'box'); lab('Osvětlení oddílů VN a NN po otevření dveří, zásuvka 230 V na dveřích Rnn, dveřní kontakty', [X(xt), top - .05, zt], K.kl); }
@@ -1143,7 +1167,7 @@ function buildKioskOut(s){
   if(s.c.kabelNN){ for(let i = 0; i < s.vyvody; i++){ const a = (i - (s.vyvody - 1) / 2) * .22, x = X(nnC[0]) + (i - (s.vyvody - 1) / 2) * .1; pwire([[x, nb, nnC[2]], [x, -.7, nnC[2]], [x + Math.sin(a) * 1.5, -.7, zf + 1.2], [x + Math.sin(a) * 2.5, -.7, zf + 2.5]], .04, 'cable'); }
     lab('Kabelové vývody NN ' + s.kabelNNtyp + ' (' + s.vyvody + '×), 0,7 m, průchodky HSI 90-K/100 + víka HSI 90-D1/75', [X(nnC[0]) + .5, -.7, zf + 1.8], K.kl); }
   if(s.c.kabelVN){ for(let i = 0; i < Math.max(1, nv - 1); i++){ const z = vzc - vw / 2 + vw / nv * (i + .5); pwire([[X(vx), .05, z], [X(vx), -.75, z], [X(x0 - 1.2), -.9, z - .3], [X(x0 - 2.5), -.9, z - .6]], .05, 'vncable'); }
-    lab('Kabelový přívod VN ' + s.kabelVNtyp + ', průchodky HSI 150-K/100 + víka HSI 150-D3/58', [X(x0 - 1.8), -.9, vzc], K.kl); }
+    lab('Kabelový přívod VN ' + s.kabelVNtyp + ', průchodky HSI 150-K/100 + víka HSI 150-D3/58, T-konektory ' + koncTxt(tKon(s), 'A407.003H'), [X(x0 - 1.8), -.9, vzc], K.kl + ', A402.001F'); }
   if(s.c.uzemneni){ const a = L / 2 + 1, b = D / 2 + 1, y = -.8; pwire([[-a, y, -b], [a, y, -b], [a, y, b], [-a, y, b], [-a, y, -b]], .03, 'fezn'); pwire([[-a, y, b], [x0 + .1, -.6, zf - .2]], .025, 'fezn'); pwire([[a, y, -b], [-x0 - .1, -.6, z0 + .2]], .025, 'fezn');
     lab('Obvodový zemnič FeZn 30×4, 1 m od stanice, hl. 0,8 m, připojení ve 2 protilehlých rozích', [a, y, 0], 'PNE 33 3301-1, TST 0017'); }
   gate(s.c.skelet);
@@ -1210,7 +1234,7 @@ function buildBrick(s){
     lab('Kabelové vývody NN ' + s.kabelNNtyp + ' (' + s.vyvody + '×), 0,7 m', [xn + .5, -.7, -z0 + 1.8]); }
   if(s.c.ptp && s.c.kabPole && s.c.kabelVN){ INNER = true; for(let i = 0; i < nk; i++) pcyl([xs + KW * (i + .5), .9, zb + .3], [xs + KW * (i + .5), 1.0, zb + .3], .14, .14, 'dark'); lab('Součtový PTP Siemens 4MC9672 pro ZSO (' + nk + '×), SAP 1004361410', [xs + KW * .5, .95, zb + .3], 'B521.97/A'); INNER = false; }
   if(s.c.kabelVN){ for(let i = 0; i < nk; i++){ const x = xs + KW * (i + .5); pwire([[x, 1.2, zb + .3], [x, -.6, zb + .3], [x - .4, -.9, z0 - 1.2], [x - .9, -.9, z0 - 2.5]], .05, 'vncable'); }
-    lab('Kabelový přívod VN ' + s.kabelVNtyp + ' (' + nk + '×)', [x0 - .6, -.9, z0 - 1.6]); }
+    lab('Kabelový přívod VN ' + s.kabelVNtyp + ' (' + nk + '×), T-konektory ' + koncTxt(tKon(s), 'A407.003H'), [x0 - .6, -.9, z0 - 1.6], 'A402.001F'); }
   if(s.c.pruchodky){ const n = (s.c.kabelVN ? nk : 0) + (s.c.kabelNN ? s.vyvody : 0); for(let i = 0; i < Math.max(1, n); i++) pcyl([x0 + .4 + i * .18, -.55, z0 - .02], [x0 + .4 + i * .18, -.55, z0 + t + .02], .05, .05, 'dark');
     lab('Kabelové průchodky Hauff HSI 90-D1/82, ' + Math.max(1, n) + ' ks', [x0 + .4, -.55, z0], 'B545.001E'); }
   if(s.c.uzemneni){ const a = W / 2 + 1, b = D / 2 + 1, y = -.8; pwire([[-a, y, -b], [a, y, -b], [a, y, b], [-a, y, b], [-a, y, -b]], .03, 'fezn'); pwire([[-a, y, b], [x0 + .1, -.6, -z0 - .2], [x0 + .2, .3, -z0 - .2]], .025, 'fezn');
