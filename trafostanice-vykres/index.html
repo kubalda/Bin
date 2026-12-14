@@ -368,7 +368,7 @@ const SLOTS = {
   k: [
     {g:'Stavba', id:'skelet', n:'Kompaktní betonová stanice', key:'kioTyp', opts:() => Object.keys(KIO).map(k => ({v:k, t:KIO[k].t + ' (' + KIO[k].vyr + '), ' + KIO[k].tr + ' TR', sub:'KL ' + KIO[k].kl + ' · ' + String(KIO[k].W).replace('.', ',') + ' × ' + String(KIO[k].L).replace('.', ',') + ' m · ' + String(KIO[k].m).replace('.', ',') + ' t · ' + (KIO[k].out ? 'vnější obsluha (nepochozí), ' + {V1:'TR v rohu', V2:'TR uprostřed', K:'koncová, jen KT', 2:'2 TR'}[KIO[k].out] : 'vnitřní obsluha, přístup z ' + (KIO[k].str > 1 ? 'dvou stran' : 'jedné strany')) + ' · ' + kioReg(KIO[k]) + ' · stav. část SAP ' + KIO[k].sap[0], ok:kioOk(k)}))},
     {id:'kioStr', n:'Strana transformátoru', key:'kioStr', fixed:1, show:s => s.c.skelet, opts:[{v:'L', t:'Levá', sub:'transformátor vlevo (uvádí se ve specifikaci)'}, {v:'P', t:'Pravá', sub:'transformátor vpravo – zrcadlové provedení'}]},
-    {g:'Vysoké napětí', id:'vnRozv', n:'Rozváděč VN', key:'vnTyp', fields:1, opts:() => Object.keys(VNR).map(k => ({v:k, t:VNR[k].n.split(',')[0], sub:'KL ' + VNR[k].kl + ' · ' + VNR[k].n.split(', ')[1], ok:s => { const K = KIO[s.kioTyp] || KIO.uf3048, M = K.vn[k]; if(!M) return 'KL ' + K.kl + ': do kiosku ' + K.t + ' jen ' + Object.keys(K.vn).map(x => VNR[x].n.split(' (')[0]).join(', ') + (K.kv === 35 ? ' (SafeRing 36 je v KL taky, ale jeho KL B503 chybí)' : ' – rozváděče bez SF6'); if(s.vnPole > M) return 'KL ' + K.kl + ': ' + VNR[k].n.split(',')[0] + ' v kiosku nejvýše ' + M + ' pole'; return (VNR[k].un > 30) === (s.kv === 35) ? true : VNR[k].kl + ': rozváděč ' + VNR[k].n.split(', ')[1] + ' – pro síť ' + (s.kv === 35 ? '35 kV je nutný 38,5 kV' : s.kv + ' kV je určen 25 kV'); }}))},
+    {g:'Vysoké napětí', id:'vnRozv', n:'Rozváděč VN', key:'vnTyp', fields:1, opts:() => Object.keys(VNR).map(k => ({v:k, t:VNR[k].n.split(',')[0], sub:'KL ' + VNR[k].kl + ' · ' + VNR[k].n.split(', ')[1], ok:s => { const K = KIO[s.kioTyp] || KIO.uf3048, M = K.vn[k]; if(!M) return 'KL ' + K.kl + ': do kiosku ' + K.t + ' jen ' + Object.keys(K.vn).map(x => VNR[x].n.split(' (')[0]).join(', ') + (K.kv === 35 ? '' : ' – rozváděče bez SF6'); if(s.vnPole > M) return 'KL ' + K.kl + ': ' + VNR[k].n.split(',')[0] + ' v kiosku nejvýše ' + M + ' pole'; if(VNR[k].reg && !VNR[k].reg.includes(s.reg)) return VNR[k].kl + ': ' + VNR[k].n.split(',')[0] + ' je jen pro region Východ'; if(VNR[k].max && s.vnPole > VNR[k].max) return VNR[k].kl + ': SafeRing 36 je nerozšiřitelný – nejvýše KKKT (4 pole), jinak SafePlus 36'; return (VNR[k].un > 30) === (s.kv === 35) ? true : VNR[k].kl + ': rozváděč ' + VNR[k].n.split(', ')[1] + ' – pro síť ' + (s.kv === 35 ? '35 kV je nutný 38,5 kV' : s.kv + ' kV je určen 25 kV'); }}))},
     {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:kvnOpts('do kabelových polí, průchodky HSI 150 jsou součástí stanice')},
     {g:'Trafostanice', id:'trafo', n:'Transformátor', key:'trafoKey', opts:() => TRAFO_OPTS('k')},
     ...DTR_SLOTS(),
@@ -517,7 +517,7 @@ const INFO = {
     : ['Zděná budova DTS s kobkami VN.', ['KL stavby zatím chybí – rozměry jsou orientační.']],
   kioStr: () => ['Zrcadlové provedení kiosku – kde je oddíl transformátoru.', ['Levá / pravá se vždy uvádí ve specifikaci objednávky (B501).']],
   vyvody: s => ['Počet vývodů rozváděče NN v kiosku.', ['Standard 8 vývodů. Rozšíření na 10 je samostatná položka ZMP' + (KIO[s.kioTyp] ? ', SAP ' + KIO[s.kioTyp].ext : '') + '.']],
-  vnRozv: s => ['Rozváděč VN (B503) – kabelová pole K, vypínače V a trafopole T.', [s.typ === 'k' ? (s.kv === 35 ? 'Kiosk 35 kV: SafePlus 36 (u ETSbb i Fluofix GC 36), do 5 polí. SafeRing 36 KL povoluje, ale KL B503 k němu chybí.' : 'Do kiosku B501 jen bez SF6: 8DJH24 Blue GIS (do 5 polí) nebo RM AirSet (do 4 polí).') : 'Napětí rozváděče musí odpovídat síti.', 'Pojistky v trafopoli podle B505.']],
+  vnRozv: s => ['Rozváděč VN (B503) – kabelová pole K, vypínače V a trafopole T.', [s.typ === 'k' ? (s.kv === 35 ? 'Kiosk 35 kV: SafePlus 36 (u ETSbb i Fluofix GC 36), do 5 polí; SafeRing 36 (B503.002L) jen region Východ, nerozšiřitelný: (K-)T pro koncové DTS (bez sad pro signalizační / manipulační DTS), KKT, KKKT. Při předpokladu rozšíření o další pole K použít KT SafePlus 36 (SAP 1004610870). Pole s průchodkami typ C (630 A, M16), T-konektory přednostně stíněné.' : 'Do kiosku B501 jen bez SF6: 8DJH24 Blue GIS (do 5 polí) nebo RM AirSet (do 4 polí).') : 'Napětí rozváděče musí odpovídat síti.', 'Pojistky v trafopoli podle B505.']],
   kabPole: () => ['Kabelová pole v kobkách – odpínače DRIBO nebo odpojovače ITr.', ['25 kV pro 22 kV, 38,5 kV jen Sever a Východ.']],
   trPole: () => ['Trafopole – odpínač s pojistkami DRIBO SEA.', ['Do DTS jen provedení 16 kA (C603.313B / 314B).']],
   pohon: () => ['Pohony přístrojů VN v kobkách.', ['Ruční DT, DT se signalizací, nebo elektrický VM (C603.215C / 216B, B509.3B / 4B).']],
@@ -644,12 +644,12 @@ const KIO = {
   ctsbb7s: {t:'CTSbb 2x630/7S-24', vyr:'Eltraf', reg:['stred', 'morava', 'vychod'], kv:22, nn:'RCTS (AZ Elektrostav)', j:'abb', kl:'B501.070F', L:5.62, W:3.00, m:24.0, tr:2, str:3, out:'2', hz:2.17, sap:['1004357600', '1004357610'], vn:{djh:5, airset:5}, ext:''},
   mzb380: {t:'Mzb2 300×380', vyr:'Elpro-Energo', reg:['sever'], kv:22, nn:'RN-W (ZPUE)', j:'3va', kl:'B501.071F', L:3.80, W:3.00, m:20.0, tr:2, str:3, out:'2', hz:2.20, sap:['1004355170', '1004355180'], vn:{djh:5, airset:5}, ext:''},
   // 35 kV – KL B501.050D–055D: UF jen Sever, ETSbb jen Východ; rozváděč vn 38,5 kV SafePlus 36 (u ETSbb i Fluofix GC 36); trafo max. 1650 × 1100 × 1950 mm
-  uf3048_35: {t:'UF 3048 35 kV', vyr:'GRITEC', kl:'B501.050D', L:4.78, W:2.98, m:23.08, tr:1, str:1, reg:['sever'], kv:35, vn:{safeplus:5}, sap:['1004344210', '1004344220'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344270'},
-  ets348_35: {t:'ETSbb 348 35 kV', vyr:'Eltraf', kl:'B501.051D', L:4.80, W:3.00, m:22.0, tr:1, str:1, reg:['vychod'], kv:35, vn:{safeplus:5, fluofix:5}, sap:['1004344080', '1004344390'], nn:'RDO 1000-500V (AZ Elektrostav)', j:'abb', ext:'1004344440'},
-  uf3060_35: {t:'UF 3060 35 kV', vyr:'GRITEC', kl:'B501.052D', L:5.98, W:2.98, m:28.46, tr:2, str:2, reg:['sever'], kv:35, vn:{safeplus:5}, sap:['1004344230', '1004344240'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344270'},
-  ets366_35: {t:'ETSbb 366 35 kV', vyr:'Eltraf', kl:'B501.053D', L:6.60, W:3.00, m:31.0, tr:2, str:2, reg:['vychod'], kv:35, vn:{safeplus:5, fluofix:5}, sap:['1004344080', '1004344390'], sapPozn:'SAP v KL shodné s ETSbb 348 – ověřit', nn:'RDO 1000–500V (AZ Elektrostav)', j:'abb', ext:'1004344440'},
-  uf3072_35: {t:'UF 3072 35 kV', vyr:'GRITEC', kl:'B501.054D', L:7.18, W:3.02, m:36.96, tr:2, str:1, reg:['sever'], kv:35, vn:{safeplus:5}, sap:['1004344250', '1004344260'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344270'},
-  ets372_35: {t:'ETSbb 372 35 kV', vyr:'Eltraf', kl:'B501.055D', L:7.20, W:3.04, m:34.0, tr:2, str:1, reg:['vychod'], kv:35, vn:{safeplus:5, fluofix:5}, sap:['1004344420', '1004344430'], nn:'RDO 1000–500V (AZ Elektrostav)', j:'abb', ext:'1004344440'}};
+  uf3048_35: {t:'UF 3048 35 kV', vyr:'GRITEC', kl:'B501.050D', L:4.78, W:2.98, m:23.08, tr:1, str:1, reg:['sever'], kv:35, vn:{safeplus:5, safering:5}, sap:['1004344210', '1004344220'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344270'},
+  ets348_35: {t:'ETSbb 348 35 kV', vyr:'Eltraf', kl:'B501.051D', L:4.80, W:3.00, m:22.0, tr:1, str:1, reg:['vychod'], kv:35, vn:{safeplus:5, fluofix:5, safering:5}, sap:['1004344080', '1004344390'], nn:'RDO 1000-500V (AZ Elektrostav)', j:'abb', ext:'1004344440'},
+  uf3060_35: {t:'UF 3060 35 kV', vyr:'GRITEC', kl:'B501.052D', L:5.98, W:2.98, m:28.46, tr:2, str:2, reg:['sever'], kv:35, vn:{safeplus:5, safering:5}, sap:['1004344230', '1004344240'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344270'},
+  ets366_35: {t:'ETSbb 366 35 kV', vyr:'Eltraf', kl:'B501.053D', L:6.60, W:3.00, m:31.0, tr:2, str:2, reg:['vychod'], kv:35, vn:{safeplus:5, fluofix:5, safering:5}, sap:['1004344080', '1004344390'], sapPozn:'SAP v KL shodné s ETSbb 348 – ověřit', nn:'RDO 1000–500V (AZ Elektrostav)', j:'abb', ext:'1004344440'},
+  uf3072_35: {t:'UF 3072 35 kV', vyr:'GRITEC', kl:'B501.054D', L:7.18, W:3.02, m:36.96, tr:2, str:1, reg:['sever'], kv:35, vn:{safeplus:5, safering:5}, sap:['1004344250', '1004344260'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344270'},
+  ets372_35: {t:'ETSbb 372 35 kV', vyr:'Eltraf', kl:'B501.055D', L:7.20, W:3.04, m:34.0, tr:2, str:1, reg:['vychod'], kv:35, vn:{safeplus:5, fluofix:5, safering:5}, sap:['1004344420', '1004344430'], nn:'RDO 1000–500V (AZ Elektrostav)', j:'abb', ext:'1004344440'}};
 // KL B501: „Příslušnost k regionům“ – ETSbb jen Východ, MRW Západ / Morava / Střed / Sever, UF bez přiřazeného regionu
 const kioReg = K => K.reg.length ? K.reg.map(r => REG[r]).join(', ') : 'všechny regiony (v KL „žádný“)';
 const kioOk = k => s => { const K = KIO[k]; if((s.kv === 35) !== (K.kv === 35)) return 'KL ' + K.kl + (K.kv === 35 ? ': stanice je pro síť 35 kV' : ': stanice je pro sítě 22 kV (6 a 10 kV s rozváděčem 22 kV)'); if(K.reg.length && !K.reg.includes(s.reg)) return 'KL ' + K.kl + ': stanice je jen pro regiony ' + kioReg(K); if(K.tr > 1) return 'KL ' + K.kl + ': stanice pro 2 transformátory – program zatím kreslí jen 1 trafo'; return true; };
@@ -666,6 +666,7 @@ const VNR = {
   djhm: {un:25, n:'8DJH Blue modulární (Siemens), 25 kV', kl:'B503.013E', h:1.40, d:.775, wf:.37},
   fluofix: {un:38.5, n:'Fluofix GC 36 kompaktní (Efacec), 38,5 kV', kl:'B503.011C', h:1.728, d:.90, wf:.45},
   safeplus: {un:38.5, n:'SafePlus modulární (ABB), 38,5 kV', kl:'B503.012F', h:1.70, d:.90, wf:.49},
+  safering: {un:38.5, n:'SafeRing 36 kompaktní (ABB), 38,5 kV', kl:'B503.002L', h:1.70, d:.90, wf:.44, reg:['vychod'], max:4, sap:{2:'1002852350 (K-)T, ZMP DPB01', 3:'1002852360 KKT, ZMP DPB10', 4:'1002852370 KKKT, ZMP DPB11'}},
 };
 // pojistky VN VVT-D3 – doporučené přiřazení k výkonu transformátoru (KL B505.001E–003F)
 const POJ = {22: {50:4, 100:6, 160:10, 250:16, 400:20, 630:25, 1000:50}, 10: {50:6, 100:10, 160:20, 250:25, 400:40, 630:63, 1000:80}, 35: {100:6, 160:6, 250:10, 400:16, 630:20, 1000:32}};
@@ -1052,7 +1053,7 @@ function buildKiosk(s){
   const vw = nv * vt.wf, vz = z0 + t + .05 + vt.d / 2, x1 = rx[0] + .1;
   if(s.c.vnRozv){ pbox([x1 + vw / 2, vt.h / 2, vz], [vw, vt.h, vt.d], 'vn_' + (VNR[s.vnTyp] ? s.vnTyp : 'djh'));
     for(let i = 0; i < nv; i++){ const x = x1 + vt.wf * (i + .5); pbox([x, vt.h * .7, vz + vt.d / 2 + .005], [vt.wf * .8, vt.h * .3, .01], 'vnp_' + (VNR[s.vnTyp] ? s.vnTyp : 'djh')); pbox([x, vt.h * .35, vz + vt.d / 2 + .008], [.05, .05, .01], 'dark'); }
-    lab('Rozváděč VN ' + vt.n + ', ' + nv + ' pole', [x1 + vt.wf * .5, vt.h * .8, vz + vt.d / 2], 'KL ' + vt.kl);
+    lab('Rozváděč VN ' + vt.n + ', ' + nv + ' pole' + (vt.sap && vt.sap[nv] ? ', SAP ' + vt.sap[nv] : ''), [x1 + vt.wf * .5, vt.h * .8, vz + vt.d / 2], 'KL ' + vt.kl);
     lab('Trafopole s pojistkami VN VVT-D3 ' + pojistka(s) + ' A + držák 3 náhradních pojistek', [x1 + vt.wf * (nv - .5), vt.h * .55, vz + vt.d / 2], POJKL[s.kv] + ', ' + K.kl);
     lab('Omezovače přepětí VN v rozváděči VN (součást)', [x1 + vt.wf * (nv - .5), vt.h * .3, vz + vt.d / 2], K.kl); }
   const fitNN = vw + .15 + R.w < rw - .2, nz = fitNN ? z0 + t + .05 + R.d / 2 : 0, xn = fitNN ? x1 + vw + .15 + R.w / 2 : (sg > 0 ? rx[1] - R.d / 2 - .05 : rx[0] + R.d / 2 + .05);
@@ -1136,7 +1137,7 @@ function buildKioskOut(s){
   const vzc = (z0 + t + zf - t - dAy) / 2, vw = Math.min(nv * vt.wf, D - 2 * t - dAy - .1), vx = x0 + t + .15 + vt.d / 2;
   if(s.c.vnRozv){ pbox([X(vx), vt.h / 2, vzc], [vt.d, vt.h, vw], 'vn_' + (VNR[s.vnTyp] ? s.vnTyp : 'djh'));
     for(let i = 0; i < nv; i++){ const z = vzc - vw / 2 + vw / nv * (i + .5); pbox([X(vx - vt.d / 2 - .005), vt.h * .7, z], [.01, vt.h * .3, vw / nv * .8], 'vnp_' + (VNR[s.vnTyp] ? s.vnTyp : 'djh')); }
-    lab('Rozváděč VN ' + vt.n + ', ' + nv + ' pole' + (lay === 'K' ? ' (koncová: jen KT' + (s.vnTyp === 'airset' ? ', snížená verze' : '') + ')' : ''), [X(vx - vt.d / 2), vt.h * .85, vzc], 'KL ' + vt.kl);
+    lab('Rozváděč VN ' + vt.n + ', ' + nv + ' pole' + (vt.sap && vt.sap[nv] ? ', SAP ' + vt.sap[nv] : '') + (lay === 'K' ? ' (koncová: jen KT' + (s.vnTyp === 'airset' ? ', snížená verze' : '') + ')' : ''), [X(vx - vt.d / 2), vt.h * .85, vzc], 'KL ' + vt.kl);
     lab('Trafopole s pojistkami VN VVT-D3 ' + pojistka(s) + ' A, držák 3 náhradních pojistek na dveřích, omezovače přepětí v rozváděči VN', [X(vx - vt.d / 2), vt.h * .5, vzc + vw / 2], POJKL[s.kv] + ', ' + K.kl); }
   if(dAy) lab('Prostor optiky AYF (š. ≥ 750, hl. ≥ 400, bez podlahy) – kříž rezerv, akumulátory (příprava)', [X(x0 + t + wv / 2), 1.0, zf - t - dAy / 2], K.kl);
   // trafo
@@ -1254,7 +1255,7 @@ const FILL = {concrete:'#dcdcd6', force:'#e23b3b', dark:'#2a2b2e', found:'#d4cfc
   // kiosk B501: stěny RAL 1002 pískově žlutá, střecha a sokl RAL 8003 hnědá, dveře eloxovaný hliník
   kwall:'#d2aa6d', kroof:'#7e4b26', ksokl:'#7e4b26', kdoor:'#c9ccce',
   // barvy rozváděčů VN podle fotografií v KL B503: [skříň, ovládací panel]
-  vn_airset:'#eef0ee', vnp_airset:'#4b5157', vn_djh:'#dde1e4', vnp_djh:'#c3c9cf', vn_djhm:'#dde1e4', vnp_djhm:'#c3c9cf', vn_fluofix:'#e5e7e9', vnp_fluofix:'#24345e', vn_safeplus:'#d5d9dc', vnp_safeplus:'#a9b1b9'};
+  vn_airset:'#eef0ee', vnp_airset:'#4b5157', vn_djh:'#dde1e4', vnp_djh:'#c3c9cf', vn_djhm:'#dde1e4', vnp_djhm:'#c3c9cf', vn_fluofix:'#e5e7e9', vnp_fluofix:'#24345e', vn_safeplus:'#d5d9dc', vnp_safeplus:'#a9b1b9', vn_safering:'#d5d9dc', vnp_safering:'#a9b1b9'};
 const FORCEC = {3:'#141414', 6:'#00a046', 10:'#e61414', 12:'#ffe600', 15:'#143cdc', 20:'#eb288c', 25:'#ffe600'};
 function viewDef(az, top){
   if(top) return {d:[0, 1, 0], r:[1, 0, 0], u:[0, 0, -1], top:true};
