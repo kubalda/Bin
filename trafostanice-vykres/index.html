@@ -216,7 +216,7 @@ const SLOTS = {
     {id:'tabulky', n:'Tabulky', opts:ano('Výstražná tabulka a název', 'na stožáru a rozváděči')},
   ],
   k: [
-    {g:'Stavba', id:'skelet', n:'Kompaktní betonová stanice', key:'kioTyp', opts:() => Object.keys(KIO).map(k => ({v:k, t:KIO[k].t + ' (' + KIO[k].vyr + '), ' + KIO[k].tr + ' TR', sub:'KL ' + KIO[k].kl + ' · ' + String(KIO[k].W).replace('.', ',') + ' × ' + String(KIO[k].L).replace('.', ',') + ' m · ' + String(KIO[k].m).replace('.', ',') + ' t · stav. část SAP ' + KIO[k].sap[0], ok:kioOk(k)}))},
+    {g:'Stavba', id:'skelet', n:'Kompaktní betonová stanice', key:'kioTyp', opts:() => Object.keys(KIO).map(k => ({v:k, t:KIO[k].t + ' (' + KIO[k].vyr + '), ' + KIO[k].tr + ' TR', sub:'KL ' + KIO[k].kl + ' · ' + String(KIO[k].W).replace('.', ',') + ' × ' + String(KIO[k].L).replace('.', ',') + ' m · ' + String(KIO[k].m).replace('.', ',') + ' t · přístup z ' + (KIO[k].str > 1 ? 'dvou stran' : 'jedné strany') + ' · ' + kioReg(KIO[k]) + ' · stav. část SAP ' + KIO[k].sap[0], ok:kioOk(k)}))},
     {id:'kioStr', n:'Strana transformátoru', key:'kioStr', fixed:1, show:s => s.c.skelet, opts:[{v:'L', t:'Levá', sub:'transformátor vlevo (uvádí se ve specifikaci)'}, {v:'P', t:'Pravá', sub:'transformátor vpravo – zrcadlové provedení'}]},
     {g:'Vysoké napětí', id:'vnRozv', n:'Rozváděč VN', key:'vnTyp', fields:1, opts:() => Object.keys(VNR).map(k => ({v:k, t:VNR[k].n.split(',')[0], sub:'KL ' + VNR[k].kl + ' · ' + VNR[k].n.split(', ')[1], ok:s => !KIOVN[k] ? 'KL B501.04x: do kiosku jen rozváděč 25 kV bez SF6 – 8DJH24 Blue GIS nebo RM AirSet' : s.vnPole > KIOVN[k] ? 'KL B501.04x: ' + VNR[k].n.split(',')[0] + ' v kiosku nejvýše ' + KIOVN[k] + ' pole' : (VNR[k].un > 30) === (s.kv === 35) ? true : VNR[k].kl + ': rozváděč ' + VNR[k].n.split(', ')[1] + ' – pro síť ' + (s.kv === 35 ? '35 kV je nutný 38,5 kV' : s.kv + ' kV je určen 25 kV')}))},
     {id:'kabelVN', n:'Kabelový přívod VN', key:'kabelVNtyp', opts:['70','120','240'].map(v => ({v:'22-AXEKVCEY 3×1×' + v, t:'22-AXEKVCEY 3×1×' + v, sub:'do kabelových polí, průchodky HSI 150 jsou součástí stanice', ok:kabOk}))},
@@ -363,12 +363,18 @@ function rstAuto(s){ const keys = s.typ === 'p' ? (s.ptsTyp === 'siroka' ? ['p06
 // kompaktní betonové DTS s vnitřní obsluhou, přístupné z jedné strany – KL B501.040F–044F (22 kV, do 630 kVA)
 // [délka, šířka buňky m, hmotnost t, počet trafo, SAP stav. část, SAP tech. část, rozváděč nn, hlavní jistič (abb / 3va), SAP rozšíření o 2 vývody]
 const KIO = {
-  uf3048: {t:'UF 3048', vyr:'GRITEC', kl:'B501.040F', L:4.78, W:2.98, m:23.08, tr:1, sap:['1004343950', '1004343960'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344020'},
-  ets354: {t:'ETSbb 354', vyr:'Eltraf', kl:'B501.041F', L:5.40, W:3.00, m:25.0, tr:1, sap:['1004343800', '1004343810'], nn:'RDO 1000-500V (AZ Elektrostav)', j:'abb', ext:'1004343870'},
-  mrw: {t:'MRW-B-5', vyr:'ZPUE / Elpro-Energ', kl:'B501.042F', L:5.46, W:3.06, m:38.0, tr:1, sap:['1004344090', '1004344100'], nn:'RN-W (ZPUE)', j:'3va', h:2.78, ext:'1004344150'},
-  uf3060: {t:'UF 3060', vyr:'GRITEC', kl:'B501.043F', L:5.98, W:2.98, m:28.46, tr:2, sap:['1004343970', '1004343980'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344020'},
-  ets372: {t:'ETSbb 372', vyr:'Eltraf', kl:'B501.044F', L:7.20, W:3.04, m:34.0, tr:2, sap:['1004343820', '1004343830'], nn:'RDO 1000-500V (AZ Elektrostav)', j:'abb', ext:'1004343870'}};
-const kioOk = k => s => { const K = KIO[k]; if(s.kv === 35) return 'KL ' + K.kl + ': stanice je pro sítě 22 kV (6 a 10 kV s rozváděčem 22 kV)'; if(K.tr > 1) return 'KL ' + K.kl + ': stanice pro 2 transformátory – program zatím kreslí jen 1 trafo'; return true; };
+  uf3048: {t:'UF 3048', vyr:'GRITEC', kl:'B501.040F', L:4.78, W:2.98, m:23.08, tr:1, str:1, reg:[], sap:['1004343950', '1004343960'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344020'},
+  ets354: {t:'ETSbb 354', vyr:'Eltraf', kl:'B501.041F', L:5.40, W:3.00, m:25.0, tr:1, str:1, reg:['vychod'], sap:['1004343800', '1004343810'], nn:'RDO 1000-500V (AZ Elektrostav)', j:'abb', ext:'1004343870'},
+  mrw: {t:'MRW-B-5 306×546', vyr:'ZPUE / Elpro-Energo', kl:'B501.042F', L:5.46, W:3.06, m:38.0, tr:1, str:1, reg:['zapad', 'morava', 'stred', 'sever'], sap:['1004344090', '1004344100'], nn:'RN-W (ZPUE)', j:'3va', h:2.78, ext:'1004344150'},
+  uf3060: {t:'UF 3060', vyr:'GRITEC', kl:'B501.043F', L:5.98, W:2.98, m:28.46, tr:2, str:2, reg:[], sap:['1004343970', '1004343980'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344020'},
+  ets372: {t:'ETSbb 372', vyr:'Eltraf', kl:'B501.044F', L:7.20, W:3.04, m:34.0, tr:2, str:2, reg:['vychod'], sap:['1004343820', '1004343830'], nn:'RDO 1000-500V (AZ Elektrostav)', j:'abb', ext:'1004343870'},
+  mrw616: {t:'MRW-B-5 306×616', vyr:'ZPUE / Elpro-Energo', kl:'B501.045F', L:6.16, W:3.06, m:42.5, tr:2, str:2, reg:['zapad', 'morava', 'stred', 'sever'], sap:['1004344110', '1004344120'], nn:'RN-W (ZPUE)', j:'3va', h:2.78, ext:'1004344150'},
+  uf3072: {t:'UF 3072', vyr:'GRITEC', kl:'B501.046F', L:7.18, W:3.02, m:36.69, tr:2, str:1, reg:[], sap:['1004343990', '1004344000'], nn:'RDO 1000 (ESB Rozvaděče)', j:'abb', ext:'1004344020'},
+  ets378: {t:'ETSbb 378', vyr:'Eltraf', kl:'B501.047F', L:7.80, W:3.04, m:37.0, tr:2, str:1, reg:['vychod'], sap:['1004343840', '1004343850'], nn:'RDO 1000-500V (AZ Elektrostav)', j:'abb', ext:'1004343870'},
+  mrw716: {t:'MRW-B-5 306×716', vyr:'ZPUE / Elpro-Energo', kl:'B501.048F', L:7.16, W:3.06, m:49.3, tr:2, str:1, reg:['zapad', 'morava', 'stred', 'sever'], sap:['1004344130', '1004344140'], nn:'RN-W (ZPUE)', j:'3va', h:2.78, ext:'1004344150'}};
+// KL B501: „Příslušnost k regionům“ – ETSbb jen Východ, MRW Západ / Morava / Střed / Sever, UF bez přiřazeného regionu
+const kioReg = K => K.reg.length ? K.reg.map(r => REG[r]).join(', ') : 'bez přiřazeného regionu';
+const kioOk = k => s => { const K = KIO[k]; if(s.kv === 35) return 'KL ' + K.kl + ': stanice je pro sítě 22 kV (6 a 10 kV s rozváděčem 22 kV)'; if(K.reg.length && !K.reg.includes(s.reg)) return 'KL ' + K.kl + ': stanice je jen pro regiony ' + kioReg(K); if(K.tr > 1) return 'KL ' + K.kl + ': stanice pro 2 transformátory – program zatím kreslí jen 1 trafo'; return true; };
 // hlavní jistič rozváděče nn v kiosku B501 (tab. 2.2.6.1.2.B) a převod MTP na přípojnicích
 const KIOJ = {100:['250', '250/1'], 160:['250', '400/1'], 250:['400', '600/1'], 400:['630', '1000/1'], 630:['1000', '1000/1']};
 const kioJist = s => { const J = KIOJ[s.kva]; if(!J) return null; const K = KIO[s.kioTyp] || KIO.uf3048;
