@@ -21,8 +21,8 @@ h1{font:600 30px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0;text-wrap:ba
 h2{font:600 17px/1.2 "Barlow Condensed",Barlow,sans-serif;margin:0 0 10px;letter-spacing:.01em}
 header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:14px max(2vw,14px) 10px;border-bottom:3px solid var(--acc);background:var(--paper)}
 header p{margin:0;color:var(--mute)}
-.app{display:grid;grid-template-columns:360px minmax(0,1fr);gap:0;min-height:calc(100vh - 62px)}
-aside{background:var(--paper);border-right:1px solid var(--line);padding:14px;overflow:auto;max-height:calc(100vh - 62px)}
+.app{display:grid;grid-template-columns:360px minmax(0,1fr);gap:0;height:calc(100dvh - var(--top,62px));min-height:420px}
+aside{background:var(--paper);border-right:1px solid var(--line);padding:14px;overflow:auto;min-height:0}
 .sec{border:1px solid var(--line);border-radius:4px;padding:12px;margin-bottom:12px}
 .drop{border:2px dashed var(--line);border-radius:4px;padding:14px;text-align:center;cursor:pointer;color:var(--mute)}
 .drop.on{border-color:var(--acc);background:var(--sel)}
@@ -48,12 +48,12 @@ label.f input,label.f select{width:100%}
 .tag{font-size:12px;padding:0 6px;border-radius:3px;background:var(--acc);color:var(--acc-ink);white-space:nowrap}
 .found{font-size:13px;margin:0;padding-left:18px}
 .found li{margin:2px 0}.found q{color:var(--mute)}
-.viewer{position:relative;display:flex;flex-direction:column;min-height:520px}
-.stage{position:relative;flex:1;min-height:420px;background:#c9cfd3;overflow:hidden;touch-action:none;cursor:grab;padding:10px}
+.viewer{position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.stage{position:relative;flex:1 1 0;min-height:240px;background:#c9cfd3;overflow:hidden;touch-action:none;cursor:grab;padding:10px}
 .stage svg{width:100%;height:100%;display:block;box-shadow:0 2px 12px rgba(0,0,0,.25)}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #ov{pointer-events:none}
-.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;background:var(--paper);border-top:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 12px;background:var(--paper);border-top:1px solid var(--line)}
 .bar .grp{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .bar label{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
 .bar input[type=range]{width:120px;accent-color:#1b2026}
@@ -64,6 +64,16 @@ label.f input,label.f select{width:100%}
 .modal div{background:var(--paper);padding:14px;border-radius:6px;max-width:min(1100px,96vw);max-height:94vh;overflow:auto}
 .modal img{max-width:100%;display:block;border:1px solid var(--line);margin:8px 0}
 .small{font-size:13px;color:var(--mute)}
+.inf{min-height:26px;min-width:26px;width:26px;height:26px;padding:0;border-radius:50%;font:italic 700 14px/1 Georgia,serif;margin-left:8px;flex:none}
+.inf:hover{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+dialog#info{border:1px solid var(--line);border-radius:8px;padding:0;max-width:min(640px,94vw);width:100%;background:var(--paper);color:var(--ink)}
+dialog#info::backdrop{background:rgba(0,0,0,.5)}
+#info .ih{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:3px solid var(--acc)}
+#info .ib{padding:4px 16px 16px;max-height:70vh;overflow:auto;font-size:14px}
+#info h4{margin:14px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+#info ul{margin:4px 0;padding-left:20px}#info li{margin:2px 0}
+#info .ok{color:light-dark(#1e7a3c,#6fd08f)}#info .no{color:light-dark(#b3261e,#ff8a80)}
+#info .isel{background:var(--sel);border-left:3px solid var(--acc);padding:6px 10px;margin:8px 0}
 
 .big{font-size:24px}
 .tcard{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:12px;margin-top:10px;border:2px solid var(--line);border-radius:8px;min-height:96px}
@@ -74,7 +84,7 @@ label.f input,label.f select{width:100%}
 .slot{border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-bottom:8px;background:var(--paper)}
 .slot.on{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--acc)}
 .slot:focus-visible{outline:2px solid var(--acc)}
-.sn{display:flex;justify-content:space-between;font:600 15px/1.2 "Barlow Condensed",Barlow,sans-serif;margin-bottom:6px}.sn span{font:400 12px Barlow,sans-serif;color:var(--mute)}
+.sn{display:flex;align-items:center;font:600 15px/1.2 "Barlow Condensed",Barlow,sans-serif;margin-bottom:6px}.sn span{font:400 12px Barlow,sans-serif;color:var(--mute);margin-left:auto}
 .pick{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center}
 .arr{min-height:44px;padding:0;font-size:16px}
 .val{text-align:center;line-height:1.2}.val b{display:block;font-weight:600}.val small{color:var(--mute);font-size:12px}
@@ -97,7 +107,7 @@ button.val:hover{border-color:var(--ink)}
 .slot.bad{border-color:#e5a3a3;background:#fdf1f1}.slot.bad .val b,.slot.bad .val small,.slot.bad .sn span{color:#b42318}
 #auto{margin:0 0 10px;padding:8px 10px;border-left:4px solid #c2410c;background:#fff7ed;font-size:13px;line-height:1.35}#auto b{display:block;margin-bottom:2px}#auto ul{margin:0;padding-left:18px}
 .list button.sel{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--acc);background:var(--sel)}
-@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}aside{max-height:none;border-right:0;order:2}.viewer{order:1;min-height:0}.stage{min-height:62vh}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);height:auto}aside{max-height:none;border-right:0;order:2}.viewer{order:1;min-height:0}.stage{min-height:62vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -154,6 +164,7 @@ button.val:hover{border-color:var(--ink)}
   </div>
 </section>
 </main>
+<dialog id="info" aria-labelledby="infot"><div class="ih"><b id="infot"></b><button type="button" id="infox" aria-label="Zavřít">✕</button></div><div class="ib" id="infob"></div></dialog>
 <div class="modal" id="modal"><div><b>Výkres trafostanice</b><p class="small" id="mtxt">Stažení není v tomto okně dostupné – klikni na obrázek pravým tlačítkem a zvol Uložit obrázek jako.</p><img id="mimg" alt="Vygenerovaný výkres"><button id="mclose">Zavřít</button></div></div>
 <script>
 {
@@ -295,11 +306,67 @@ function slotHTML(sl){
   if(on && sl.count) extra = `<label class="ex">Počet vývodů <input type="number" min="${(RST[spec.rstTyp] || {}).vmin || 1}" max="${(RST[spec.rstTyp] || {}).vmax || 12}" data-x="vyvody" value="${spec.vyvody}"></label>`;
   if(on && sl.fields) extra = `<label class="ex">Počet polí <input type="number" min="2" max="6" data-x="vnPole" value="${spec.vnPole}"></label>`;
   return `<div class="slot${on ? ' on' : ''}${!on && none ? ' bad' : ''}" data-s="${sl.id}" tabindex="0" aria-label="${esc(sl.n)}">
-    <div class="sn">${esc(sl.n)}<span>${on ? (sl.fixed ? '' : (vs.indexOf(i) + 1) + ' / ' + vs.length) : none ? 'nelze' : 'nepoužito'}</span></div>
+    <div class="sn">${esc(sl.n)}<button type="button" class="inf" data-info="1" aria-label="Informace a kontrola: ${esc(sl.n)}" title="Informace a kontrola">i</button><span>${on ? (sl.fixed ? '' : (vs.indexOf(i) + 1) + ' / ' + vs.length) : none ? 'nelze' : 'nepoužito'}</span></div>
     <div class="pick"><button class="arr" data-d="-1" aria-label="Předchozí">◀</button>
       <button class="val" data-open="1" aria-expanded="${openSlot === sl.id}"><b>${on ? esc(x.t) : none ? '— nelze použít —' : '— nic —'}</b><small>${on ? esc(x.sub || '') : none ? esc(okOf(o[0])) : 'klikni nebo šipkami vyber'}</small></button>
       <button class="arr" data-d="1" aria-label="Další">▶</button></div>${openSlot === sl.id ? `<div class="list">${(sl.fixed ? [] : [{v:'', t:'— nic —', sub:'prvek nepoužít'}]).concat(o).map((y, k) => { const j = sl.fixed ? k : k - 1; return j >= 0 && !valid(y) ? '' : `<button data-i="${j}" class="${j === i ? 'sel' : ''}"><b>${esc(y.t)}</b><small>${esc(y.sub || '')}</small></button>`; }).join('')}${vs.length < o.length ? `<details class="bad"><summary>Nejde s touto sestavou (${o.length - vs.length})</summary>${o.filter(y => !valid(y)).map(y => `<div><b>${esc(y.t)}</b><small>${esc(okOf(y))}</small></div>`).join('')}</details>` : ''}</div>` : ''}${extra}</div>`;
 }
+// ---------- „i“ u každé položky: k čemu díl je, z jakého KL, co obsahuje a proč jsou jiné volby vyřazené
+const INFO = {
+  sloup: s => s.typ === 'p' ? ['Příhradový stožár stožárové trafostanice (PTS). Nese konzolu VN, pojistky, transformátor a rozváděč NN.', ['Úzká PTS 11,2 m (2,2 m v zemi), hlava 400 mm, do 42 kN, max. 4 vývody holými vodiči.', 'Široká PTS 8,0 m na 4 základových svornících M30, hlava 600 mm, do 30 kN, max. 3 vývody – přednostně provizorium.', 'Jen sítě 22 a 35 kV, trafo 50–630 kVA.']]
+    : ['Betonový sloup JB, který nese celou jednosloupovou trafostanici.', ['Pro TS se používají sloupy 10,5 a 12 m (EGÚ – Základy TS).', 'Výrobce podle regionu: Východ Majdalena, Morava ELV (A0201.201A).', 'Vrcholová síla musí vydržet tah vedení a hmotnost trafa.']],
+  ptsVar: () => ['Uspořádání PTS podle typového podkladu TP 3/2025.', ['1A / 1B – přívod venkovním vedením, 1K – zemním kabelem.', 'Varianty se závěsným kabelem a s úsekovým odpínačem čekají na katalogové listy.']],
+  zaklad: s => ['Základ podpěry podle EGÚ Brno – Základy TS (2013, akt. 2023).', ['Rozměr se volí podle druhu zeminy – v rozpisce je rozměr stupňů.', s.typ === 'p' && s.ptsTyp === 'siroka' ? 'Široká PTS stojí na betonovém základu se 4 svorníky M30 × 1000.' : 'Hloubku a třídu betonu ověř v podkladu EGÚ podle skutečné zeminy.']],
+  konzola: () => ['Rovinná konzola VN 2100 mm, na kterou se kotví vedení a osazují pojistkové spodky.', ['KL A202.023J (HRAZDÍRA-ELEKTRO), pro BTS uspořádání B500.001F.']],
+  vedeni: () => ['Vodiče venkovního přívodu VN.', ['Lano AlFe AL1/ST1A podle A206.001N – průřez podle navazujícího vedení.']],
+  kabelVN: s => ['Kabelový přívod VN 22-AXEKVCEY.', ['Kabel je jen do 22 kV – pro 35 kV list chybí.', s.typ === 'k' ? 'Průchodky HSI 150 do kiosku jsou součástí stanice.' : s.typ === 'b' || s.typ === 'p' ? 'Při kabelovém přívodu se mění omezovače na provedení NHL (2 kabelová oka).' : 'Zaústění do kabelových polí.']],
+  pojistky: s => ['Pojistkové spodky VN s pojistkami VVT-D3 chrání transformátor.', ['Pojistka se volí podle výkonu trafa (B505): ' + (s.c.trafo ? s.kva + ' kVA → ' + pojistka(s) + ' A.' : 'nejprve zvol trafo.'), 'Spodek B520.001E / 003E obsahuje i omezovače přepětí – ty se pak zvlášť nevolí.', 'Morava a 35 kV mají vlastní provedení – nevhodné se skryjí.']],
+  trafo: s => ['Olejový distribuční transformátor 22 (10, 35)/0,4 kV.', ['Rozměry a olej podle PBR BTS a PTS-U (2010), požárně nebezpečný prostor 5,6 m.', s.typ === 'k' ? 'Kiosk B501: max. 1600 × 950 × 1900 mm a 2600 kg, kolečka se objednávají zvlášť.' : 'Výkon musí sedět s rozváděčem NN a pojistkami VN.', 'KL samotných transformátorů (složka d) zatím chybí.']],
+  svodice: () => ['Omezovače přepětí VN TE Connectivity OCP1 (šedý silikon).', ['NMP – na vodič (venkovní přívod), NHL – 2 kabelová oka (kabelový přívod).', '35 kV jen Sever a Východ. Pro 10 kV list chybí.', 'Když je zvolen pojistkový spodek, omezovače jsou v něm.']],
+  rozvNN: () => ['Rozváděč NN pro DTS podle B504 – PRO8, na Moravě provedení KI.', ['Typ se volí podle výkonu trafa a počtu vývodů.', 'Na rozváděči musí být vždy štítek s číslem TS.', 'Hlavní jistič, odpínače a pojistky jsou součástí – doplní se samy, měnit jdou jen jako atyp.']],
+  rstMont: () => ['Kde je rozváděč NN upevněn.', ['SVS-U a SVS-B na stožár / podstavec, SVS-P do okna dříku široké PTS nebo na podstavec.']],
+  hlJ: () => ['Hlavní jistič NN – atyp místo standardního jističe z B504.', ['Jistič musí odpovídat výkonu trafa (B507) a rámu rozváděče (06 / 10).']],
+  vyvOdp: () => ['Lištové pojistkové odpínače vývodů NN – atyp.', ['160 A: svorky 16–70 mm², pojistky NH00. 400 A: svorky 35–240 mm², pojistky NH2 (B508).']],
+  pojNN: s => ['Nožové pojistky gG na vývodech NN (B506).', ['Selektivita 1 : 1,6 – pojistka vývodu nejvýše In trafa / 1,6' + (s.c.trafo ? ' = ' + Math.floor(inTr(s.kva) / 1.6) + ' A u ' + s.kva + ' kVA.' : '.'), 'Velikost pojistky musí sedět s odpínačem.']],
+  kabelNN: () => ['Kabelové vývody NN v zemi 0,7 m.', ['Průřez musí jít do svorek odpínače (160 A: 16–70 mm², 400 A: 35–240 mm²).', 'KL kabelů NN zatím chybí – typy jsou podle běžné praxe.']],
+  trubka: s => ['Ochranné trubky kabelů NN na podpěře.', [s.typ === 'p' ? 'Podle KL PTS nejsou součástí sady – zadávají se samostatně.' : 'KL ochranné trubky zatím chybí.']],
+  stupacky: () => ['Stupačky na betonový sloup.', ['KL A202.292G.']],
+  uzemneni: () => ['Uzemnění stanice – zemnič FeZn 30 × 4.', ['Výpočet podle PNE 33 3301-1, PNE 33 0000-1 a TST 0017 (kalkulačka uzemnění).', 'Ověř odpor uzemnění a dotyková napětí měřením.']],
+  tabulky: () => ['Výstražné tabulky a název stanice.', ['„Vysoké napětí – životu nebezpečno“, číslo a název TS.']],
+  zabrana: () => ['Zábrana proti výstupu osob kolem dříku PTS.', ['Podle KL PTS úzká jen ve výjimečných případech, SAP 1003556100.']],
+  skelet: s => s.typ === 'k' ? ['Kompaktní betonová trafostanice s vnitřní obsluhou (B501.040F–048F).', ['Stěny a dno z jednoho kusu – olejová jímka. Barvy RAL 1002 / 8003, dveře Al.', 'Stanice je jen pro 22 kV (6 a 10 kV s rozváděčem 22 kV).', 'Region podle KL: ETSbb jen Východ, MRW Západ, Morava, Střed, Sever; UF všude.', 'Lože a příjezd pro jeřáb zajišťuje stavba – výkres lože je v příloze KL.']]
+    : ['Zděná budova DTS s kobkami VN.', ['KL stavby zatím chybí – rozměry jsou orientační.']],
+  kioStr: () => ['Zrcadlové provedení kiosku – kde je oddíl transformátoru.', ['Levá / pravá se vždy uvádí ve specifikaci objednávky (B501).']],
+  vyvody: s => ['Počet vývodů rozváděče NN v kiosku.', ['Standard 8 vývodů. Rozšíření na 10 je samostatná položka ZMP' + (KIO[s.kioTyp] ? ', SAP ' + KIO[s.kioTyp].ext : '') + '.']],
+  vnRozv: s => ['Rozváděč VN (B503) – kabelová pole K, vypínače V a trafopole T.', [s.typ === 'k' ? 'Do kiosku B501 jen bez SF6: 8DJH24 Blue GIS (do 5 polí) nebo RM AirSet (do 4 polí).' : 'Napětí rozváděče musí odpovídat síti.', 'Pojistky v trafopoli podle B505.']],
+  kabPole: () => ['Kabelová pole v kobkách – odpínače DRIBO nebo odpojovače ITr.', ['25 kV pro 22 kV, 38,5 kV jen Sever a Východ.']],
+  trPole: () => ['Trafopole – odpínač s pojistkami DRIBO SEA.', ['Do DTS jen provedení 16 kA (C603.313B / 314B).']],
+  pohon: () => ['Pohony přístrojů VN v kobkách.', ['Ruční DT, DT se signalizací, nebo elektrický VM (C603.215C / 216B, B509.3B / 4B).']],
+  ptp: () => ['Součtový proudový transformátor pro zemní směrovou ochranu.', ['Siemens 4MC9672, B521.97/A, SAP 1004361410 – 1 kabel na fázi.']],
+  pruchodky: () => ['Kabelové průchodky Hauff do objektu.', ['B545.001E – víko HSI 90-D1/82 pro kabely Ø 25–80 mm, těsnost do 2 bar.']],
+  vetrani: () => ['Větrání trafokomory a rozváděčů.', ['Mřížky a žaluzie musí odvést ztrátové teplo trafa.']],
+  osvetleni: () => ['Vnitřní osvětlení a zásuvka 230 V.', ['Jištěno z pomocné rozvodnice rozváděče NN.']]};
+function partsOf(id, s){ const out = [];
+  if(id === 'rozvNN' || (id === 'skelet' && s.typ === 'k')){ if(s.c.rozvNN){ out.push(['Rozváděč NN ' + rstName(s), rstKL(s.rstTyp, s)]); nnLabels(s).forEach(L => out.push(L)); out.push(['Štítek s číslem TS: ' + rstStitek(s), 'povinné']); } }
+  if(id === 'skelet' && s.typ === 'k'){ const K = KIO[s.kioTyp] || KIO.uf3048; out.push(['Omezovače přepětí v rozváděči VN', K.kl], ['Průchodky Hauff VN HSI 150 (4×), NN HSI 90 (8×), HDPE (8×)', K.kl], ['Propojení VN–TR 22-CXEKCY 1×35/16, NN–TR 2× (1-YY 1×240)', K.kl], ['Osvětlení, zásuvka, tabulky, zábrany, obvodový vodič, signalizace dveří', K.kl], ['Doprava a usazení jeřábem', K.kl]); }
+  if(id === 'sloup' && s.typ === 'p'){ const PT = PTSD[s.ptsTyp] || PTSD.uzka; out.push(['Konzola VN „loďka“, SAP 1003556000', PT.kl], ['Konzola pojistek, SAP 1003556010', PT.kl], ['Konzola pod 1 TR, SAP 1003556020', PT.kl], ['Konzoly NN a RST, držáky trubek', PT.kl]); }
+  if(id === 'pojistky' && s.c.pojistky) out.push(['Omezovače přepětí ve spodku', 'B520.001E / 003E']);
+  if(id === 'vnRozv' && s.typ === 'k' && s.c.vnRozv) out.push(['Omezovače přepětí VN', (KIO[s.kioTyp] || KIO.uf3048).kl], ['Držák 3 náhradních pojistek VN', (KIO[s.kioTyp] || KIO.uf3048).kl]);
+  return out; }
+function showInfo(id){
+  const sl = (SLOTS[spec.typ] || []).find(x => x.id === id); if(!sl) return;
+  const o = optsOf(sl), i = curIdx(sl), x = i >= 0 ? o[i] : null, I = INFO[id] ? INFO[id](spec) : [sl.n, []];
+  const ok = o.filter(valid), bad = o.filter(y => !valid(y)), P = partsOf(id, spec), N = notes.filter(n => n.startsWith(sl.n));
+  const li = a => a.map(t => '<li>' + esc(t) + '</li>').join('');
+  let h = '<p>' + esc(I[0]) + '</p>';
+  h += '<div class="isel"><b>' + (x ? 'Vybráno: ' + esc(x.t) : 'Zatím nevybráno') + '</b>' + (x && x.sub ? '<br><span class="small">' + esc(x.sub) + '</span>' : '') + '</div>';
+  if(I[1].length) h += '<h4>Podle katalogových listů</h4><ul>' + li(I[1]) + '</ul>';
+  if(P.length) h += '<h4>Součást – doplněno samo, neptá se</h4><ul>' + P.map(L => '<li>' + esc(L[0]) + ' <span class="small">(' + esc(L[1]) + ')</span></li>').join('') + '</ul>';
+  h += '<h4>Kontrola</h4><ul>' + (x ? '<li class="' + (valid(x) ? 'ok">✔ Vybraná volba odpovídá KL' : 'no">✘ ' + esc(okOf(x))) + '</li>' : '') + '<li>Možné volby k této sestavě: ' + ok.length + ' z ' + o.length + '</li></ul>';
+  if(N.length) h += '<h4>Program upravil</h4><ul>' + li(N) + '</ul>';
+  if(ok.length) h += '<h4 class="ok">Jde s touto sestavou</h4><ul>' + ok.map(y => '<li>' + esc(y.t) + (y === x ? ' <b>← vybráno</b>' : '') + '</li>').join('') + '</ul>';
+  if(bad.length) h += '<h4 class="no">Nejde s touto sestavou</h4><ul>' + bad.map(y => '<li>' + esc(y.t) + ' – <span class="no">' + esc(okOf(y)) + '</span></li>').join('') + '</ul>';
+  $('infot').textContent = sl.n; $('infob').innerHTML = h; $('info').showModal(); }
 function refresh(){
   if(spec.typ) enforce(); else sync();
   const au = $('auto'); au.hidden = !notes.length || !spec.typ; au.innerHTML = notes.length ? '<b>Upraveno podle katalogových listů</b><ul>' + notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '';
@@ -331,9 +398,11 @@ function step(id, d){
   const el = document.querySelector(`.slot[data-s="${id}"]`); if(el) el.focus();
 }
 $('slots').addEventListener('click', e => { const sl = e.target.closest('.slot'); if(!sl) return; const id = sl.dataset.s;
+  if(e.target.closest('[data-info]')){ showInfo(id); return; }
   const a = e.target.closest('.arr'); if(a){ openSlot = null; step(id, +a.dataset.d); return; }
   if(e.target.closest('[data-open]')){ openSlot = openSlot === id ? null : id; refresh(); const el = document.querySelector(`.slot[data-s="${id}"] .list .sel`) || document.querySelector(`.slot[data-s="${id}"] .list button`); if(el) el.focus(); return; }
   const li = e.target.closest('.list button'); if(li){ if(li.disabled) return; const def = SLOTS[spec.typ].find(x => x.id === id); notes = []; setIdx(def, +li.dataset.i); openSlot = null; refresh(); const f = document.querySelector(`.slot[data-s="${id}"] .val`); if(f) f.focus(); } });
+$('infox').addEventListener('click', () => $('info').close()); $('info').addEventListener('click', e => { if(e.target.id === 'info') $('info').close(); });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && openSlot){ openSlot = null; refresh(); } });
 $('slots').addEventListener('keydown', e => { const sl = e.target.closest('.slot'); if(!sl || e.target.tagName === 'INPUT' || e.target.closest('.list')) return; if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); step(sl.dataset.s, e.key === 'ArrowLeft' ? -1 : 1); } });
 $('slots').addEventListener('change', e => { const k = e.target.dataset.x; if(!k) return; const v = Math.round(+e.target.value) || 1; spec[k] = k === 'vnPole' ? Math.min(6, Math.max(2, v)) : Math.min(12, Math.max(1, v)); refresh(); });
@@ -373,7 +442,7 @@ const KIO = {
   ets378: {t:'ETSbb 378', vyr:'Eltraf', kl:'B501.047F', L:7.80, W:3.04, m:37.0, tr:2, str:1, reg:['vychod'], sap:['1004343840', '1004343850'], nn:'RDO 1000-500V (AZ Elektrostav)', j:'abb', ext:'1004343870'},
   mrw716: {t:'MRW-B-5 306×716', vyr:'ZPUE / Elpro-Energo', kl:'B501.048F', L:7.16, W:3.06, m:49.3, tr:2, str:1, reg:['zapad', 'morava', 'stred', 'sever'], sap:['1004344130', '1004344140'], nn:'RN-W (ZPUE)', j:'3va', h:2.78, ext:'1004344150'}};
 // KL B501: „Příslušnost k regionům“ – ETSbb jen Východ, MRW Západ / Morava / Střed / Sever, UF bez přiřazeného regionu
-const kioReg = K => K.reg.length ? K.reg.map(r => REG[r]).join(', ') : 'bez přiřazeného regionu';
+const kioReg = K => K.reg.length ? K.reg.map(r => REG[r]).join(', ') : 'všechny regiony (v KL „žádný“)';
 const kioOk = k => s => { const K = KIO[k]; if(s.kv === 35) return 'KL ' + K.kl + ': stanice je pro sítě 22 kV (6 a 10 kV s rozváděčem 22 kV)'; if(K.reg.length && !K.reg.includes(s.reg)) return 'KL ' + K.kl + ': stanice je jen pro regiony ' + kioReg(K); if(K.tr > 1) return 'KL ' + K.kl + ': stanice pro 2 transformátory – program zatím kreslí jen 1 trafo'; return true; };
 // hlavní jistič rozváděče nn v kiosku B501 (tab. 2.2.6.1.2.B) a převod MTP na přípojnicích
 const KIOJ = {100:['250', '250/1'], 160:['250', '400/1'], 250:['400', '600/1'], 400:['630', '1000/1'], 630:['1000', '1000/1']};
@@ -1063,6 +1132,10 @@ window.tsDebug = () => ({spec, notes, SLOTS, optsOf, curIdx, valid, okOf});
 markMode(); refresh();
 window.__ts = {spec: () => spec, P: () => P.length, cur};
 }
+
+// výkres se vejde do okna: výška aplikace = okno minus to, co je nad ní
+function fitApp(){ const a = document.querySelector('.app'), R = document.documentElement; if(!a || innerWidth <= 900) return; const t = Math.ceil(a.getBoundingClientRect().top + scrollY); R.style.setProperty('--top', t + 'px'); const over = R.scrollHeight - innerHeight; if(over > 0) R.style.setProperty('--top', (t + over) + 'px'); }
+fitApp(); addEventListener('resize', fitApp); addEventListener('load', fitApp); if(window.ResizeObserver) new ResizeObserver(fitApp).observe(document.querySelector('header') || document.body);
 </script>
 </body>
 </html>
