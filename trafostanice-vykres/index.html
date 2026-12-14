@@ -122,6 +122,7 @@ button.val:hover{border-color:var(--ink)}
     <div class="row hd"><h2 id="stype" style="margin:0"></h2><button id="chtype">Změnit typ</button></div>
     <div class="grid2" style="margin:10px 0">
       <label class="f">Název stanice<input type="text" id="nazev" placeholder="např. TS Lhota – obec"></label>
+      <label class="f">Číslo TS (štítek na rozváděči NN)<input type="text" id="cislo" placeholder="např. KO_0123"></label>
       <label class="f">Napětí VN<select id="kv"><option value="10">10/0,4 kV</option><option value="22">22/0,4 kV</option><option value="35">35/0,4 kV</option></select></label>
       <label class="f">Region ČEZ Distribuce<select id="reg"><option value="zapad">Západ</option><option value="sever">Sever</option><option value="stred">Střed</option><option value="vychod">Východ</option><option value="morava">Morava</option></select></label>
     </div>
@@ -209,7 +210,7 @@ const SLOTS = {
     {id:'tabulky', n:'Tabulky', opts:ano('Výstražné tabulky a název', 'na dveřích')},
   ]
 };
-const DEF = {typ:'', nazev:'', kv:22, kva:250, herm:1, trafoKey:'250h', sloupKey:'12/10', sloupL:12, sloupF:10, zemina:'Jíly, hlíny - tuhé', konz:'rovinna', vodic:'AlFe 70/11', kabelVNtyp:'22-AXEKVCEY 3×1×120', pojSp:'25', stozarKey:'12/40', uoTyp:'r25', zebrik:'2.3',
+const DEF = {typ:'', nazev:'', cislo:'', kv:22, kva:250, herm:1, trafoKey:'250h', sloupKey:'12/10', sloupL:12, sloupF:10, zemina:'Jíly, hlíny - tuhé', konz:'rovinna', vodic:'AlFe 70/11', kabelVNtyp:'22-AXEKVCEY 3×1×120', pojSp:'25', stozarKey:'12/40', uoTyp:'r25', zebrik:'2.3',
   reg:'stred', vyvOdp:'400', gG:'160', rstTyp:'', rstMont:'sloup', vyvody:4, kabelNNtyp:'NAYY-J 4×240', uzemTyp:'2', vnTyp:'airset', vnPole:3, c:{}};
 let drawing = null, openSlot = null, notes = [];
 let spec = load() || JSON.parse(JSON.stringify(DEF));
@@ -266,6 +267,7 @@ function refresh(){
     const all = SLOTS[spec.typ].filter(s => !s.fixed), n = all.filter(s => spec.c[s.id]).length;
     $('cnt').textContent = n + ' z ' + all.length; $('bar').style.width = (100 * n / all.length) + '%';
     if(document.activeElement && document.activeElement.id !== 'nazev') $('nazev').value = spec.nazev;
+    if(document.activeElement && document.activeElement.id !== 'cislo') $('cislo').value = spec.cislo || '';
     $('kv').value = spec.kv; $('reg').value = spec.reg;
   }
   save(); draw();
@@ -293,6 +295,7 @@ $('rand').addEventListener('click', () => { SLOTS[spec.typ].forEach(sl => { sync
     if(!vs.length){ if(!sl.fixed) spec.c[sl.id] = false; return; } setIdx(sl, (sl.fixed || core || Math.random() < .65) ? vs[Math.floor(Math.random() * vs.length)] : -1); });
   if(spec.c.vedeni && spec.c.kabelVN) spec.c[Math.random() < .5 ? 'vedeni' : 'kabelVN'] = false; enforce(); notes = []; refresh(); });
 $('nazev').addEventListener('input', e => { spec.nazev = e.target.value.slice(0, 50); save(); draw(); });
+$('cislo').addEventListener('input', e => { spec.cislo = e.target.value.slice(0, 20); save(); draw(); });
 $('kv').addEventListener('change', e => { spec.kv = +e.target.value; notes = []; refresh(); });
 $('reg').addEventListener('change', e => { spec.reg = e.target.value; notes = []; refresh(); });
 
@@ -338,6 +341,7 @@ const ODP = {
   '400': {kl:'B508.002C', vel:'2', mm:[35, 240], pro8:'Multivert 400/1.220.000', ki:'OEZ FSD2-31-LW', nh:'NH2', gkl:'B506.003C', gg:[40, 50, 63, 80, 100, 125, 160, 200, 224, 250, 315, 355, 400],
     sap:{40:'1004219240', 50:'1004219250', 63:'1004219260', 80:'1004219270', 100:'1004219280', 125:'1004219290', 160:'1004219300', 200:'1004219310', 224:'1004219320', 250:'1004219330', 315:'1004219340', 355:'1004219350', 400:'1004219360'}}};
 const rstKL = (k, s) => { const p = RST[k].kl.split(' / '); return isKI(s) ? 'B504.' + p[1] : p[0]; };
+const rstStitek = s => (s.cislo || '').trim() || 'č. TS ____';
 function rstName(s){ const R = RST[s.rstTyp], H = hlJist(s); return H && R.n.includes('xx') ? R.n.replace('xx', H.kod.slice(2)) : R.n; }
 function nnLabels(s){ const out = [], H = hlJist(s);
   if(H) out.push([H.t + ', MTP ' + H.mtp + ' A' + (H.sap ? ', SAP ' + H.sap : ''), H.kl]);
@@ -523,7 +527,7 @@ function buildPole(s){
         pbox([0, -.3, rc[2]], [R.w - .1, .6, R.d - .1], 'box');
       }
       pplate([R.w * .12, yb + R.h * .62, rc[2] - R.d / 2 - .012], .2, .14, [0, 0, -1], '', 'red');
-      if(s.c.tabulky) pplate([0, yb + R.h - .2, rc[2] - R.d / 2 - .012], .5, .16, [0, 0, -1], 'RST');
+      pplate([0, yb + R.h - .2, rc[2] - R.d / 2 - .012], .5, .16, [0, 0, -1], rstStitek(s)); lab('Štítek s číslem TS na rozváděči NN: ' + rstStitek(s), [0, yb + R.h - .2, rc[2] - R.d / 2 - .012]);
       lab('Rozváděč NN ' + rstName(s) + ', ' + s.vyvody + ' vývodů, ' + (isKI(s) ? 'KI' : 'PRO8'), [R.w / 2, rc[1], rc[2]], 'KL ' + rstKL(s.rstTyp, s));
       nnLabels(s).forEach((L, i) => lab(L[0], [R.w / 2, rc[1] - R.h * (.12 + .14 * i), rc[2] - R.d / 2], L[1]));
       dimV(yb, yb + R.h, [0, 0, rc[2]]); dimH([-R.w / 2, yb, rc[2]], [R.w / 2, yb, rc[2]]);
@@ -599,7 +603,8 @@ function buildKiosk(s){
     for(let i = 0; i < s.vyvody; i++){ const r = Math.floor(i / 5), c = i % 5; pbox([xn - R.w * .36 + c * R.w * .18, .9 + R.h * .45 - r * .4, nz + R.d / 2 + .01], [.12, .28, .02], 'dark'); }
     gate(s.c.trafo); T.nn.forEach((p, i) => pwire([p, [p[0], p[1] + .25, p[2]], [xn - .2 + i * .06, R.h + .95, nz], [xn - .2 + i * .06, R.h + .8, nz]], .035, 'cable')); gate(true);
     lab('Rozváděč NN ' + rstName(s) + ', ' + s.vyvody + ' vývodů, ' + (isKI(s) ? 'KI' : 'PRO8'), [xn, R.h * .8 + .4, nz + R.d / 2], 'KL ' + rstKL(s.rstTyp, s));
-    nnLabels(s).forEach((L, i) => lab(L[0], [xn + R.w * .3, R.h * (.6 - .15 * i) + .4, nz + R.d / 2], L[1])); }
+    nnLabels(s).forEach((L, i) => lab(L[0], [xn + R.w * .3, R.h * (.6 - .15 * i) + .4, nz + R.d / 2], L[1]));
+    pplate([xn, R.h + .5, nz + R.d / 2 + .015], .5, .14, [0, 0, 1], rstStitek(s)); lab('Štítek s číslem TS na rozváděči NN: ' + rstStitek(s), [xn, R.h + .5, nz + R.d / 2 + .015]); }
   if(s.c.osvetleni){ pbox([0, H - .1, 0], [.6, .06, .12], 'box'); lab('Vnitřní osvětlení a zásuvka', [0, H - .12, 0]); }
   INNER = false;
   if(s.c.kabelNN){ for(let i = 0; i < s.vyvody; i++){ const x = xn - .3 + (i % 5) * .15, a = (i - (s.vyvody - 1) / 2) * .22; pwire([[x, .1, z0 + t + .35], [x, -.6, z0 + t + .4], [x + Math.sin(a) * 1.5, -.7, -z0 + 1.2], [x + Math.sin(a) * 2.5, -.7, -z0 + 2.5]], .04, 'cable'); }
